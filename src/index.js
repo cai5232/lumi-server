@@ -13,7 +13,7 @@ import { createHarnessRoutes } from "./harness-routes.js";
 import { historyFingerprint } from "./harness-state.js";
 import { promptText, promptTemplate } from "./prompt-files.js";
 import { companionThoughtPrompt, readCompanionThought, stripLegacyThoughtPrompt } from "./companion-thought.js";
-import { RequestFailureStore } from "./request-awareness.js";
+import { RequestFailureStore, incrementalFailureDelivery } from "./request-awareness.js";
 import { wakeFindingFilter, wakeFindingsPrompt } from "./wake-findings.js";
 import { manualMessageTime, userMessageTimeLabel, userMessageTimingContext, validatedUserSentAt, withUserMessageTimestamp } from "./user-message-timing.js";
 import { createPulseStore, pulseContext } from "./pulse.js";
@@ -3448,7 +3448,7 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
     ? await requestFailures.timeline(thread.id, thread.contextResetAt, {
       userInput: proactive ? "" : worldBookInput,
       historyStart: Date.parse(relevantMessages[0]?.createdAt),
-      compacted: hasCompactedContext
+      compacted: hasCompactedContext, incremental: ["kimi-harness", "kimi-acp"].includes(customProvider?.runtime)
     }).catch(error => {
       console.warn(`request failure history unavailable: ${error.message}`);
       return [];
@@ -3645,7 +3645,9 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
     ? promptText("widget-directive-13")
     : "";
   const incomingAlreadyInHistory = incomingUserMessage?.id && relevantMessages.some(message => message.id === incomingUserMessage.id);
-  const userModelContent = withUserMessageTimestamp(incomingAlreadyInHistory ? null : incomingUserMessage, `${systemContext}${friendCircleDirective}${widgetDirective}${emotionDirective}\n\n${liveAttentionContext.content}\n${sleepingMessages}${capsuleDelivery?.content || ""}${proactiveDirective}${autonomousMailDirective}${phoneActivityDirective}${sentinelActionRule}${engawaDirective}${nativeAlarmState}${alarmDirective}${calendarDirective}${appControlState}\n${commandFeedbackContext}${desktopContext}\n\n${input}${keepsakeDirective}${wakeSceneDirective ? "\n" + wakeSceneDirective : ""}`);
+  const incrementalFailures = ["kimi-harness", "kimi-acp"].includes(customProvider?.runtime)
+    ? incrementalFailureDelivery(failureTimeline) : {ids: [], content: ""};
+  const userModelContent = withUserMessageTimestamp(incomingAlreadyInHistory ? null : incomingUserMessage, `${systemContext}${friendCircleDirective}${widgetDirective}${emotionDirective}\n\n${liveAttentionContext.content}\n${sleepingMessages}${capsuleDelivery?.content || ""}${proactiveDirective}${autonomousMailDirective}${phoneActivityDirective}${sentinelActionRule}${engawaDirective}${nativeAlarmState}${alarmDirective}${calendarDirective}${appControlState}\n${commandFeedbackContext}${desktopContext}\n\n${input}${incrementalFailures.content}${keepsakeDirective}${wakeSceneDirective ? "\n" + wakeSceneDirective : ""}`);
   let cacheSystem = summary ? `${system}\n\n${summary}` : system;
   // When a keepalive has already extended the cache through the exact previous
   // assistant block, reuse that serialized prefix verbatim. Rebuilding it from
@@ -3885,10 +3887,14 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
       { role: "assistant", content, toolCalls }];
     await (harnessTurn.receipt.runtime === "kimi-acp" ? kimiAcp : kimiHarness).finalize(harnessTurn.receipt, historyFingerprint(expected), expected);
   }
+  if (proactive && incrementalFailures.ids.length) {
+    await requestFailures.acknowledge(thread.id, incrementalFailures.ids, {incremental:true})
+      .catch(error => console.warn(`request failure acknowledgement unavailable: ${error.message}`));
+  }
   if (capsuleDelivery) await lubdubInbox.acknowledge(capsuleDelivery.receipt).catch(() => {
     console.warn("[lubdub-inbox] delivery receipt unavailable; notification may repeat next turn");
   });
-  return { harnessReceipt: proactive && customProvider?.runtime === "kimi-harness" ? harnessTurn?.receipt : null, silentWake, requestFailureIDs: failureTimeline.flatMap(failure => failure.ids), commandFeedbackIDs: commandFeedback.map(item => item.id), content, thinking, toolCalls, htmlContent: photoCard?.htmlContent || htmlBlock?.htmlContent || null, htmlTitle: photoCard?.htmlTitle || htmlBlock?.htmlTitle || null, memorySaved, speechText, optionItems, callDecision, callUserText, sentinelDecision, emotionUpdate, galleryCollection, diaryEntry, diaryAction, promiseAlarmDecision, calendarEvents, modelContent: safeModelContent, userModelContent, cacheSystem, cacheRequestStartedAt, cacheKeepaliveMessages, cacheContinuity, measuredInputTokens, compactionApplied, compactionDirectivePresent: false };
+  return { harnessReceipt: proactive && customProvider?.runtime === "kimi-harness" ? harnessTurn?.receipt : null, silentWake, requestFailureIDs: ["kimi-harness", "kimi-acp"].includes(customProvider?.runtime) ? incrementalFailures.ids : failureTimeline.flatMap(failure => failure.ids), commandFeedbackIDs: commandFeedback.map(item => item.id), content, thinking, toolCalls, htmlContent: photoCard?.htmlContent || htmlBlock?.htmlContent || null, htmlTitle: photoCard?.htmlTitle || htmlBlock?.htmlTitle || null, memorySaved, speechText, optionItems, callDecision, callUserText, sentinelDecision, emotionUpdate, galleryCollection, diaryEntry, diaryAction, promiseAlarmDecision, calendarEvents, modelContent: safeModelContent, userModelContent, cacheSystem, cacheRequestStartedAt, cacheKeepaliveMessages, cacheContinuity, measuredInputTokens, compactionApplied, compactionDirectivePresent: false };
 }
 
 async function checkCacheKeepalive() {
@@ -6697,7 +6703,7 @@ const server = createServer(async (req, res) => {
       finishUserConversation(threads[id], messageText);
       if (proactiveSettings.threadId === id) proactiveSettings.nextDueAt = threads[id].activity.nextWakeAt;
       await persistChatThread(id, threads[id]);
-      await requestFailures.acknowledge(id, generated.requestFailureIDs).catch(error => console.warn(`request failure acknowledgement unavailable: ${error.message}`));
+      await requestFailures.acknowledge(id, generated.requestFailureIDs, {incremental:["kimi-harness", "kimi-acp"].includes(customProvider?.runtime)}).catch(error => console.warn(`request failure acknowledgement unavailable: ${error.message}`));
       await instantCommands.acknowledge(id, generated.commandFeedbackIDs || []).catch(error => console.warn(`command feedback acknowledgement failed: ${error.message}`));
       // Fire and forget: the current reply is not delayed by distillation.
       if (!foregroundCompactionAttempted) scheduleBackgroundCompaction(id, selectedModel, customProvider);

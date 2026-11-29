@@ -21,7 +21,7 @@ export function query({prompt,options}){return {close(){},async *[Symbol.asyncIt
  const session=options.resume||randomUUID();const blocks=input[0].message.content;const current=blocks.filter(b=>b.type==='text').at(-1)?.text||'';
  await appendFile(${JSON.stringify(capture)},JSON.stringify({resume:options.resume||null,session,system:typeof options.systemPrompt==='string'?options.systemPrompt:options.systemPrompt.prompt,input,tools:options.tools,registered:options.mcpServers.lumi.tools.map(t=>t.name)})+'\\n');
  yield {type:'system',subtype:'init',apiKeySource:'ANTHROPIC_API_KEY',session_id:session};
- if(current.includes('FAIL_HARNESS'))throw new Error('SYNTHETIC_KIMI_FAILURE');
+ if(current.split('<request_failures')[0].includes('FAIL_HARNESS'))throw new Error('SYNTHETIC_KIMI_FAILURE');
  let text='测试回复';
  if(current.includes('SLEEP_NAG_BLOCK')){if(!options.hooks.Stop?.length)throw Error('MISSING_STOP_HOOK');text='早点睡，晚安。';}
  if(current.includes('MEMORY_TEST')){const tools=options.mcpServers.lumi.tools;await tools.find(t=>t.name==='memory_search').handler({query:'共同回忆'});if(tools.some(t=>['memory_write','memory_update'].includes(t.name)))throw Error('MEMORY_WRITE_TOOL_MUST_BE_DISABLED');text+='<memory>合成记忆</memory>';}
@@ -106,6 +106,14 @@ const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
     assert.deepEqual(JSON.parse(await readFile(join(dir,'threads.json'),'utf8')).default.messages,beforeArchive);
     assert.match(await readFile(join(dir,'request-failures.json'),'utf8'),/FAIL_HARNESS/);
     assert.equal((await calls()).length,3,'no alternate API request');
+    const recovered=await chat('恢复后继续',{previousRequestFailures:[{id:'gateway-502-observation',requestId:'gateway-502-observation',message:'被网关挡住的原话',error:'HTTP 502 Bad Gateway',requestedAt:new Date().toISOString(),failedAt:new Date().toISOString()}]});
+    assert.equal(recovered.status,200,await recovered.clone().text());
+    const recoveredCall=(await calls())[3];assert.equal(recoveredCall.resume,firstCalls[0].session);
+    const recoveredInput=JSON.stringify(recoveredCall.input);assert.match(recoveredInput,/<request_failures/);assert.match(recoveredInput,/HTTP 502 Bad Gateway/);assert.match(recoveredInput,/被网关挡住的原话/);assert.match(recoveredInput,/SYNTHETIC_KIMI_FAILURE/);
+    const observed=(await JSON.parse(await readFile(join(dir,'request-failures.json'),'utf8'))).events;
+    assert.ok(observed.every(row=>row.incrementalDeliveredAt),'only after the current SDK input really contains observations are they acknowledged');
+    const continued=await chat('再正常续聊');assert.equal(continued.status,200,await continued.clone().text());
+    const continuedInput=JSON.stringify((await calls())[4].input);assert.doesNotMatch(continuedInput,/HTTP 502 Bad Gateway/,'observations are not resent on every resume');
     console.log('harness-test-phase: manual-window');
     // Seed an application-owned compacted window without deleting the archive.
     await stop();
@@ -137,8 +145,9 @@ const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
     assert.ok(compressed.messages.length>=62);
     for(const old of older)assert.equal(compressed.messages.find(m=>m.id===old.id)?.content,old.content);
     console.log('harness-test-phase: after-summary');
+    const beforeAfterSummary=(await calls()).length;
     const after=await chat('自动换窗后继续');assert.equal(after.status,200,await after.clone().text());
-    const afterCall=(await calls()).at(-1);assert.equal(afterCall.resume,null);
+    const afterCall=(await calls())[beforeAfterSummary];assert.equal(afterCall.resume,null);
     const afterTexts=afterCall.input[0].message.content.filter(b=>b.type==='text').map(b=>b.text);
     for(const old of older.slice(-28))assert.ok(afterTexts.some(text=>text.includes(old.content)),old.id);
     const route=await fetch(base+'/v1/chats/default/runtime',{headers});assert.equal((await route.json()).runtime,'kimi-harness');

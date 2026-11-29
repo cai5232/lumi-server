@@ -19,7 +19,7 @@ test('native video and audio retain original bytes; isolated request, durable re
  const restarted=createPerceptionStore(dir,{fetchImpl:()=>{throw Error('must not call');}});
  assert.equal((await restarted.upload(bytes,'video/mp4','再次.mp4')).reused,true);assert.equal((await restarted.attachments([first.id]))[0].analysis,ready.analysis);
  assert.deepEqual((await restarted.file(first.id)).bytes,bytes);assert.equal((await restarted.usage())[0].usage.promptTokenCount,180);
- const audio=await store.upload(Buffer.from('original audio'),'audio/mpeg','录音.mp3');await store.idle();assert.equal((await store.get(audio.id)).status,'ready');assert.equal(calls[1].body.contents[0].parts[0].inlineData.mimeType,'audio/mpeg');
+ const audio=await store.upload(Buffer.from('original audio'),'audio/mpeg','录音.mp3');await store.idle();assert.equal((await store.get(audio.id)).status,'ready');assert.equal(calls[1].body.contents[0].parts[0].inlineData.mimeType,'audio/mpeg');assert.match(calls[1].body.systemInstruction.parts[0].text,/音色与发声特点/);assert.match(calls[1].body.systemInstruction.parts[0].text,/情绪起伏/);assert.doesNotMatch(calls[1].body.systemInstruction.parts[0].text,/视频|画面/);assert.notEqual(calls[0].body.systemInstruction.parts[0].text,calls[1].body.systemInstruction.parts[0].text);
  assert.ok(!(await readFile(join(dir,'multimodal-perception',first.id+'.json'),'utf8')).includes(settings.apiKey));
  const publicConfig=await store.settings();assert.equal(publicConfig.apiKey,undefined);assert.equal(publicConfig.hasAPIKey,true);
  await store.save({model:'another-model'});const different=await store.upload(bytes,'video/mp4','改模型.mp4');assert.notEqual(different.id,first.id);await store.idle();assert.equal(calls.length,3);

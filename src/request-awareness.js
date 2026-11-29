@@ -93,8 +93,13 @@ export class RequestFailureStore {
     return entries.map(({ at, content, ids }) => ({ at, content, ids }));
   }
 
-  timelineEntries(events, threadId, resetAt, { userInput = "", historyStart, compacted = false } = {}) {
+  timelineEntries(events, threadId, resetAt, { userInput = "", historyStart, compacted = false, incremental = false, now = Date.now() } = {}) {
     const cutoff = Date.parse(resetAt);
+    // Old SDK resumes used historical entries but never actually sent them.
+    // Backfill recent observations once; avoid replaying an entire old archive.
+    const pending = event => incremental
+      ? !event.incrementalDeliveredAt && (!event.deliveredAt || Date.parse(event.failedAt) >= now - 24 * 60 * 60_000)
+      : !event.deliveredAt;
     const sendAt = event => Date.parse(event.requestedAt || event.failedAt);
     const groups = new Map();
     for (const event of events) {
@@ -111,7 +116,7 @@ export class RequestFailureStore {
       const existing = reports.find(event => event.historyEntry)?.historyEntry;
       if (existing) {
         if (!compacted || !(existing.at < historyStart)) {
-          pinned.push({ ...existing, ids: reports.filter(event => !event.deliveredAt).map(event => event.id) });
+          pinned.push({ ...existing, ids: reports.filter(pending).map(event => event.id) });
         }
         continue;
       }
@@ -121,7 +126,7 @@ export class RequestFailureStore {
       if (!Number.isFinite(at) || (compacted && at < historyStart)) continue;
       const needle = String(original.message || "").normalize("NFKC").toLowerCase().replace(/\s+/g, "");
       const quoted = askingAboutFailures && needle.length >= 4 && input.includes(needle);
-      const undelivered = reports.some(event => !event.deliveredAt);
+      const undelivered = reports.some(pending);
       // Existing deployments may have delivered reports without saving their
       // history entries. Don't backfill those reports on unrelated turns.
       if (askingAboutFailures || undelivered) candidates.push({ reports, original, at, quoted, undelivered });
@@ -149,7 +154,7 @@ export class RequestFailureStore {
       entries.push({
         at,
         pinnedOn: original,
-        ids: reports.filter(event => !event.deliveredAt).map(event => event.id),
+        ids: reports.filter(pending).map(event => event.id),
         content: `<request_failure source="request-observations" data_only="true">${content}</request_failure>`
       });
       if (entries.length >= (askingAboutFailures ? 8 : 4)) break;
@@ -157,17 +162,34 @@ export class RequestFailureStore {
     return [...pinned, ...entries].sort((a, b) => a.at - b.at);
   }
 
-  acknowledge(threadId, ids) {
+  acknowledge(threadId, ids, { incremental = false } = {}) {
     if (!ids.length) return Promise.resolve();
     const selected = new Set(ids);
     return this.change(events => {
       let changed = false;
       for (const event of events) {
-        if (event.threadId !== threadId || !selected.has(event.id) || event.deliveredAt) continue;
-        event.deliveredAt = new Date().toISOString();
+        if (event.threadId !== threadId || !selected.has(event.id)) continue;
+        if (incremental ? event.incrementalDeliveredAt : event.deliveredAt) continue;
+        const now = new Date().toISOString();
+        if (!event.deliveredAt) event.deliveredAt = now;
+        if (incremental) event.incrementalDeliveredAt = now;
         changed = true;
       }
       return changed;
     });
   }
+}
+
+// Only the bounded, not-yet-sent observations join the current incremental input.
+export function incrementalFailureDelivery(entries) {
+  let size = 0;
+  const selected = [];
+  for (const entry of entries.filter(item => item.ids.length).slice().reverse()) {
+    if (selected.length >= 4) break;
+    if (size + entry.content.length > contextLimit) continue;
+    selected.push(entry); size += entry.content.length;
+  }
+  selected.reverse();
+  return { ids: selected.flatMap(item => item.ids), content: selected.length
+    ? '\n<request_failures data_only="true">以下为真实发送失败的记录，包含当时用户发送的原话与错误；失败不代表你已经收到或回复。\n' + selected.map(item => item.content).join('\n') + '\n</request_failures>' : '' };
 }

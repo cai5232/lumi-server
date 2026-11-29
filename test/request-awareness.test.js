@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { RequestFailureStore } from "../src/request-awareness.js";
+import { RequestFailureStore, incrementalFailureDelivery } from "../src/request-awareness.js";
 
 test("keep the most recent distinct sends prominent and surface quoted older messages", async () => {
   const directory = await mkdtemp(join(tmpdir(), "lumi-request-awareness-"));
@@ -48,4 +48,23 @@ test("keep the most recent distinct sends prominent and surface quoted older mes
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+
+test("incremental SDK delivery recovers recent legacy acknowledgements once and bounds the payload", async () => {
+ const directory=await mkdtemp(join(tmpdir(),'lumi-sdk-failures-'));
+ try {
+  const store=new RequestFailureStore(join(directory,'failures.json')), now=Date.now();
+  const old=new Date(now-3*86400000).toISOString(), recent=new Date(now-1000).toISOString();
+  await store.recordAll([{threadId:'default',requestId:'legacy-old',source:'server',message:'很旧的错误',error:'HTTP 502',requestedAt:old,failedAt:old},
+   {threadId:'default',requestId:'legacy-recent',source:'client',message:'没发出去的原话',error:'HTTP 502 Bad Gateway',requestedAt:recent,failedAt:recent}]);
+  await store.acknowledge('default',(await store.read()).map(row=>row.id));
+  const first=incrementalFailureDelivery(await store.timeline('default',null,{incremental:true,now}));
+  assert.match(first.content,/没发出去的原话.*HTTP 502 Bad Gateway/);assert.doesNotMatch(first.content,/很旧的错误/);assert.equal(first.ids.length,1);
+  await store.acknowledge('default',first.ids,{incremental:true});
+  const restored=new RequestFailureStore(store.path);
+  assert.equal(incrementalFailureDelivery(await restored.timeline('default',null,{incremental:true,now})).content,'');
+  const bounded=incrementalFailureDelivery(Array.from({length:20},(_,i)=>({ids:[String(i)],content:'x'.repeat(2000)})));
+  assert.equal(bounded.ids.length,3);assert.ok(bounded.content.length<6300);assert.deepEqual(bounded.ids,['17','18','19']);
+ } finally {await rm(directory,{recursive:true,force:true});}
 });
