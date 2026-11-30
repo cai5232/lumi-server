@@ -28,6 +28,8 @@ test('notification profile persists, signs avatar without exposing credentials, 
     assert.equal(await resumed.image(hash, '1000000000', signature), null);
     assert.equal(await resumed.image('a'.repeat(64), expires, signature), null);
     await assert.rejects(resumed.save('not base64'), /invalid_avatar/);
+    const oversized = Buffer.alloc(512001, 1); oversized.set([0xff, 0xd8, 0xff]);
+    await assert.rejects(resumed.save(oversized.toString('base64')), /invalid_avatar/);
     await assert.rejects(resumed.save(Buffer.from('not jpeg').toString('base64')), /invalid_avatar/);
     assert.deepEqual(await resumed.image(hash, expires, signature), jpeg);
     await resumed.save('');

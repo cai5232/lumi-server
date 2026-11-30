@@ -13,8 +13,9 @@ export function createNotificationIdentity({ dataDir, secret, baseURL }) {
   }
   return {
     async save(value) {
-      if (typeof value !== 'string' || value.length > 700000 || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value)) throw new Error('invalid_avatar');
+      if (typeof value !== 'string' || value.length > 700000 || value.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(value)) throw new Error('invalid_avatar');
       const data = Buffer.from(value, 'base64');
+      if (data.toString('base64') !== value) throw new Error('invalid_avatar');
       if (data.length && (data.length > 512000 || data[0] !== 0xff || data[1] !== 0xd8 || data[2] !== 0xff)) throw new Error('invalid_avatar');
       const profile = data.length ? { hash: digest(data), jpeg: value } : null;
       // Serialize through a unique temporary file; readers always see a whole profile.
