@@ -10,7 +10,7 @@ import { harnessConfig, harnessEnvironment } from '../src/harness-config.js';
 import { harnessContextPolicy } from '../src/harness-context.js';
 import { createHarnessRoutes } from '../src/harness-routes.js';
 
-function fakeSDK(calls, { error = false, compact = false, pause = null, text = "回复" } = {}) {
+function fakeSDK(calls, { error = false, assistantError = null, compact = false, pause = null, text = "回复" } = {}) {
   return { tool: (...args) => args, createSdkMcpServer: options => options, query(args) {
     calls.push(args);
     return { close() {}, async *[Symbol.asyncIterator]() {
@@ -19,6 +19,7 @@ function fakeSDK(calls, { error = false, compact = false, pause = null, text = "
       if (pause) await pause;
       if (compact) yield { type: 'system', subtype: 'compact_boundary' };
       if (error) throw new Error('synthetic provider failure');
+      if (assistantError) { yield {type:'assistant',error:'unknown',message:{content:[{type:'text',text:assistantError}]}}; return; }
       yield { type: 'stream_event', event: { type: 'message_start', message: { id: 'm', usage: { input_tokens: 10, cache_read_input_tokens: 100 } } } };
       yield { type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text } } };
       yield { type: 'assistant', message: { id: 'm', content: [{ type: 'text', text }] } };
@@ -243,5 +244,21 @@ test('silent SDK wake resumes primary Session and next chat resumes it after bac
     assert.equal(next.diagnostic.mode,'resume');assert.equal(next.diagnostic.sessionReason,'continued_session');
     assert.equal(calls[2].options.resume,'session-1');
     assert.equal(calls[2].capturedInput[0].message.content.length,1);
+  } finally {await rm(root,{recursive:true,force:true});}
+});
+
+
+test('SDK unknown errors retain upstream status and rejection reason without retries or session replacement', async () => {
+  const {root,config}=await fixture(),calls=[];
+  try {
+    const initial=createHarnessRuntime(config,{loadSDK:async()=>fakeSDK(calls)});
+    await initial.run(turn());
+    const sessionId=calls[0].options.resume || 'session-1';
+    for (const [status, reason] of [[400,'The request was rejected because it was considered high risk'],[429,'Rate limit exceeded']]) {
+      const runtime=createHarnessRuntime(config,{loadSDK:async()=>fakeSDK(calls,{assistantError:`API Error: ${status} ${reason}`})});
+      await assert.rejects(runtime.run(turn()),error=>error.statusCode===status && error.code==='kimi_upstream_error' && error.message.includes(reason));
+      assert.equal(calls.at(-1).options.resume,sessionId);
+    }
+    assert.equal(calls.length,3,'no automatic paid retry');
   } finally {await rm(root,{recursive:true,force:true});}
 });

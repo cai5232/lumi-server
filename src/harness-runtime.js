@@ -201,7 +201,15 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
           }
           if (m.type === 'assistant' && !m.parent_tool_use_id) {
             modelStarted = true;
-            if (m.error) throw new Error(`Kimi SDK error: ${m.error}`);
+            if (m.error) {
+              // "unknown" can conceal a real HTTP rejection in the SDK error text.
+              const detail = (m.message?.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n');
+              const upstream = detail.match(/^API Error:\s*([45]\d{2})\b[ :]*([\s\S]*)/i);
+              if (upstream) throw Object.assign(new Error(`Kimi 上游 HTTP ${upstream[1]}：${upstream[2].trim().slice(0, 1200)}`), {
+                code: 'kimi_upstream_error', statusCode: Number(upstream[1])
+              });
+              throw new Error(`Kimi SDK error: ${m.error}`);
+            }
             // Complete blocks are authoritative; do not append deltas twice.
             lastAssistantText = (m.message.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
             assistantSegments.push({ text: lastAssistantText, thinking: (m.message.content || []).filter(b => b.type === 'thinking').map(b => b.thinking).join('') });
