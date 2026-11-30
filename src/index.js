@@ -1,3 +1,4 @@
+import { createChatHistoryReader, publicChatMessage, extractThinkingText } from './chat-history-reader.js';
 import { createNotificationIdentity } from './notification-identity.js';
 import { createPerceptionStore, perceptionContext } from './multimodal-perception.js';
 import { createPerceptionRoutes } from './perception-routes.js';
@@ -155,6 +156,7 @@ const musicService = createMusicService(dataDir);
 const worldBookStore = new WorldBookStore(join(dataDir, "world-books.json"));
 const mcpClientStore = new McpClientStore(join(dataDir, "mcp-clients.json"));
 const threadPath = join(dataDir, "threads.json");
+const chatHistoryReader = createChatHistoryReader(threadPath);
 const emotionStatePath = join(dataDir, "emotion-state.json");
 const pulseStore = createPulseStore(join(dataDir, "pulse-state.json"));
 const murmurRoutePath = join(dataDir, "murmur-routes.enc.json");
@@ -1353,8 +1355,15 @@ async function saveThreads(threads) {
       }
     }
     const temporaryPath = `${threadPath}.${randomUUID()}.tmp`;
-    await writeFile(temporaryPath, JSON.stringify(threads, null, 2));
+    const archiveJSON = JSON.stringify(threads, null, 2);
+    // Capture both views in the same synchronous turn, before any I/O yields.
+    let historySnapshot;
+    try { historySnapshot = chatHistoryReader.prepare(threads); }
+    catch (error) { console.warn(`history index preparation failed: ${error.message}`); }
+    await writeFile(temporaryPath, archiveJSON);
     await rename(temporaryPath, threadPath);
+    // A separate read-only projection; failure cannot roll back the full archive.
+    if (historySnapshot) await chatHistoryReader.publishSnapshot(historySnapshot).catch(error => console.warn(`history index refresh failed: ${error.message}`));
   });
   threadWriteQueue = operation.catch(() => {});
   return operation;
@@ -1760,16 +1769,6 @@ function stripPrivateReasoning(value) {
     .trim();
 }
 
-function extractThinkingText(value) {
-  return [...String(value || "").matchAll(/<(thinking|think|analysis|reasoning)\b[^>]*>([\s\S]*?)<\/\1>/gi)].map(match => match[2].trim()).filter(Boolean).join("\n\n") || null;
-}
-
-function publicChatMessage(value) {
-  const { modelContent, modelImageIDs, requestId, requestFingerprint, sleepReceiptID, widgetContext, widgetContextAccepted, sentAt, ...message } = value;
-  if (message.role === "user" && message.contentType === "widget_submission") message.content = "";
-  if (message.role === "assistant" && !Object.hasOwn(message, "thinking") && modelContent) message.thinking = extractThinkingText(modelContent);
-  return message;
-}
 
 function stripInternalContextMarkup(value) {
   return String(value || "")
@@ -6104,6 +6103,11 @@ const server = createServer(async (req, res) => {
     if (remarksMatch) {
       if (!pushRequestAuthorized(req)) return send(res, 401, { error: "unauthorized" });
       const id = decodeURIComponent(remarksMatch[1]);
+      if (req.method === "GET") {
+        const thread = await chatHistoryReader.thread(id);
+        if (!thread) return send(res, 404, { error: "thread_not_found" });
+        return send(res, 200, { assistantRemark: thread.assistantRemark || "", aiRemark: thread.aiRemark || "" });
+      }
       const threads = await readThreads();
       const thread = threads[id];
       if (!thread) return send(res, 404, { error: "thread_not_found" });
@@ -6365,6 +6369,10 @@ const server = createServer(async (req, res) => {
       chatRequestsInFlight += 1;
     }
     try {
+    if (req.method === "GET" && !match[2]) {
+      const page = await chatHistoryReader.page(id, { limit: url.searchParams.get("limit"), before: url.searchParams.get("before") });
+      if (page) return send(res, 200, page);
+    }
     const threads = await readThreads();
     if (!threads[id]) threads[id] = { id, title: "新聊天", messages: [] };
     if (req.method === "GET" && !match[2]) {

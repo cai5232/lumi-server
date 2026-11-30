@@ -1,3 +1,4 @@
+import { publicChatMessage } from '../src/chat-history-reader.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -12,7 +13,7 @@ for(const format of ['openai','anthropic'])test(`real callModel ${format} route 
  let captured,usage;
  const context={URL,Date,Math,Map,JSON,Number,String,Array,Boolean,console,process:{env:{}},serverZenMuxRoute:null,modelTemperature,relayEndpoint,responseThinking,removeMalformedAnthropicThinkingBlocks,assertChatContextBudget,contextLimitTokens:200000,
   mcpClientStore:{read:async()=>({servers:[{enabled:true,tools:[],name:'offline'}]})},modelToolsForServer:()=>[],
-  connectPendingMcpServers:()=>{throw new Error('chat must not wait for MCP discovery')},calendarTools:[],foodTools:[],lubdubTools:[],appControl:{get:async()=>({apps:[]})},ENGAWA_SERVER_ID:'engawa',
+  connectPendingMcpServers:()=>{throw new Error('chat must not wait for MCP discovery')},calendarTools:[],foodTools:[],lubdubTools:[],chibiTools:[],appControl:{get:async()=>({apps:[]})},ENGAWA_SERVER_ID:'engawa',
   cacheMessages:messages=>messages,cacheDiagnosticCapture:()=>null,recordModelRequest:async()=>{},randomUUID:()=> 'test-id',modelRequestLogJSON:JSON.stringify,
   cacheUsage:()=>({read:0,created:0}),cacheStats:{modelCalls:0,cacheReadTokens:0,cacheWriteTokens:0},saveCacheStats:async()=>{},
   requestRelay:options=>requestRelay({...options,fetchImpl:async(url,request)=>{
@@ -81,15 +82,13 @@ test('ZenMux Kimi chat records automatically cached tokens from the final SSE fr
 });
 
 test('public messages exclude persisted context while retaining actual saved thinking',()=>{
- const start=source.indexOf('function publicChatMessage('),end=source.indexOf('\nfunction stripInternalContextMarkup',start);
- const context={extractThinkingText:()=> '保存的心声'};vm.createContext(context);vm.runInContext(source.slice(start,end),context);
- const result=context.publicChatMessage({id:'1',role:'assistant',content:'正文',modelContent:'private context',requestId:'retry-key'});
+ const result=publicChatMessage({id:'1',role:'assistant',content:'正文',modelContent:'<thinking>保存的心声</thinking>private context',requestId:'retry-key'});
  assert.equal(result.content,'正文');assert.equal(result.thinking,'保存的心声');assert.ok(!('modelContent'in result));assert.ok(!('requestId'in result));
 });
 test('real callModel identifies disabled upstream credentials and preserves upstream service status',async()=>{
  for(const [status,message,expected] of [[503,'auth_unavailable: no auth available; service has been disabled',503],[429,'quota exhausted',429],[502,'upstream unavailable',502],[401,'invalid provider key',502]]){
   const context={URL,Date,Math,Map,JSON,Number,String,Array,Boolean,Error,console,process:{env:{}},serverZenMuxRoute:null,modelTemperature,relayEndpoint,
-   mcpClientStore:{read:async()=>({servers:[]})},calendarTools:[],foodTools:[],lubdubTools:[],appControl:{get:async()=>({apps:[]})},ENGAWA_SERVER_ID:'engawa',
+   mcpClientStore:{read:async()=>({servers:[]})},calendarTools:[],foodTools:[],lubdubTools:[],chibiTools:[],appControl:{get:async()=>({apps:[]})},ENGAWA_SERVER_ID:'engawa',
    cacheMessages:messages=>messages,cacheDiagnosticCapture:()=>null,recordModelRequest:async()=>{},randomUUID:()=> 'test-id',modelRequestLogJSON:JSON.stringify,
    cacheUsage:()=>({read:0,created:0}),requestRelay:async options=>({response:new Response('{}',{status}),data:{error:{message}},requestBody:options.body})};
   vm.createContext(context);vm.runInContext(source.slice(start,end),context);
@@ -104,7 +103,7 @@ test('real callModel identifies disabled upstream credentials and preserves upst
 for (const format of ['openai', 'anthropic']) test(`oversized ${format} chat is blocked before contacting the relay`, async () => {
  let calls = 0;
  const context = { URL, console, process: { env: {} }, serverZenMuxRoute: null, modelTemperature, relayEndpoint, removeMalformedAnthropicThinkingBlocks,
-  mcpClientStore: { read: async () => ({ servers: [] }) }, calendarTools: [], foodTools: [], lubdubTools: [], appControl: {get: async()=>({apps:[]})}, ENGAWA_SERVER_ID: 'engawa',
+  mcpClientStore: { read: async () => ({ servers: [] }) }, calendarTools: [], foodTools: [], lubdubTools: [], chibiTools: [], appControl: {get: async()=>({apps:[]})}, ENGAWA_SERVER_ID: 'engawa',
   cacheMessages: messages => messages, assertChatContextBudget, contextLimitTokens: 200000,
   requestRelay: async () => { calls++; throw Error('must not reach upstream'); } };
  vm.createContext(context); vm.runInContext(source.slice(start, end), context);
@@ -121,7 +120,7 @@ for(const format of ['anthropic','openai'])for(const recover of [true,false])tes
  const attempts=[],records=[],usage=[];
  const controller=new AbortController();
  const context={URL,Date,Math,Map,JSON,Number,String,Array,Boolean,Error,console,process:{env:{}},serverZenMuxRoute:null,modelTemperature,relayEndpoint,responseThinking,removeMalformedAnthropicThinkingBlocks,assertChatContextBudget,contextLimitTokens:200000,
-  mcpClientStore:{read:async()=>({servers:[]})},calendarTools:[],foodTools:[],lubdubTools:[],appControl:{get:async()=>({apps:[]})},ENGAWA_SERVER_ID:'engawa',
+  mcpClientStore:{read:async()=>({servers:[]})},calendarTools:[],foodTools:[],lubdubTools:[],chibiTools:[],appControl:{get:async()=>({apps:[]})},ENGAWA_SERVER_ID:'engawa',
   cacheMessages:messages=>messages,cacheDiagnosticCapture:()=>null,recordModelRequest:async record=>records.push(record),randomUUID:()=>String(records.length),modelRequestLogJSON:JSON.stringify,
   cacheUsage:()=>({read:0,created:0}),cacheStats:{modelCalls:0,cacheReadTokens:0,cacheWriteTokens:0},saveCacheStats:async()=>{},
   requestRelay:options=>requestRelay({...options,fetchImpl:async(url,request)=>{
