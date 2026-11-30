@@ -70,6 +70,7 @@ const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
     assert.equal(Buffer.from(await actualPNG.arrayBuffer()).subarray(1,4).toString(),'PNG');
     assert.match(stream,/lumi_chibi_render/,'stream completion retains native image receipt');
     const firstCalls=await calls();assert.ok(firstCalls[0].input[0].message.content.some(b=>b.type==='image'));
+    assert.equal(firstArchive.find(m=>m.role==='user').captionProvided,true);
     assert.ok(firstCalls[0].registered.includes('lumi_chibi_render'), 'drawing tool is exposed through the existing SDK business bridge');
     assert.ok(firstCalls[0].registered.includes('lumi_chibi_read'));
     assert.ok(firstCalls[0].registered.includes('memory_search'));
@@ -201,6 +202,11 @@ const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
     const geminiCalls=(await readFile(join(dir,'perception-calls.jsonl'),'utf8')).trim().split('\n').map(JSON.parse);
     assert.equal(geminiCalls[0].contents.length,1);assert.ok(!JSON.stringify(geminiCalls).includes('用户编辑入口测试标记'));assert.ok(!JSON.stringify(geminiCalls).includes('已存在的合成记忆'));
 
+    const onlyPhoto=await chat('',{images:[image]});assert.equal(onlyPhoto.status,200,await onlyPhoto.clone().text());
+    const onlyPhotoPayload=await onlyPhoto.json();assert.equal(onlyPhotoPayload.userMessage.captionProvided,false);assert.equal(onlyPhotoPayload.userMessage.content,'（发送了图片）');
+    assert.doesNotMatch(onlyPhotoPayload.userMessage.content,/描述|看看/);
+    const explicitPhoto=await chat('请描述这张图片。',{images:[image]});assert.equal(explicitPhoto.status,200,await explicitPhoto.clone().text());
+    assert.equal((await explicitPhoto.json()).userMessage.captionProvided,true,'explicit user captions must not be confused with legacy generated defaults');
     console.log('harness-test-phase: large-original-tail');
     await stop();
     const largeTailEnv={LUMI_KIMI_CODE_CONTEXT_TOKENS:'1048576',LUMI_HARNESS_TAIL_MIN_TURNS:'40',LUMI_HARNESS_TAIL_MAX_TURNS:'50',LUMI_HARNESS_TAIL_TARGET_TOKENS:'100000'};

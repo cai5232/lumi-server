@@ -6494,7 +6494,7 @@ const server = createServer(async (req, res) => {
       const updatedOptionMessage = answerPreviousOptions(threads[id], userMessage, input.pick);
       const wasOptionPick = userMessage.attachments?.some((item) => item.type === "pick") === true;
       const sentAt = validatedUserSentAt(input.requestedAt, requestArrivedAt);
-      const storedUserMessage = { ...userMessage, ...(mediaPerceptions.length ? { mediaPerceptions } : {}), ...(sentAt ? { sentAt } : {}), requestFingerprint: fingerprint, ...(userMessage.attachments?.length ? { attachments: userMessage.attachments } : {}), ...(images.length ? { imageAttachmentCount: images.length } : {}), ...(galleryImageIDs.length ? { galleryImageIDs } : {}), ...(requestId ? { requestId } : {}) };
+      const storedUserMessage = { ...userMessage, ...((images.length || galleryImageIDs.length) && !isStickerMessage ? {captionProvided: Boolean(messageText)} : {}), ...(mediaPerceptions.length ? { mediaPerceptions } : {}), ...(sentAt ? { sentAt } : {}), requestFingerprint: fingerprint, ...(userMessage.attachments?.length ? { attachments: userMessage.attachments } : {}), ...(images.length ? { imageAttachmentCount: images.length } : {}), ...(galleryImageIDs.length ? { galleryImageIDs } : {}), ...(requestId ? { requestId } : {}) };
       let generated;
       if (images.length) storedUserMessage.modelImageIDs = await saveChatImages(dataDir, images);
       const selectedGalleryMemory = await galleryMemory(id, galleryImageIDs);
