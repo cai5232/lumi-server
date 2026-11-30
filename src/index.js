@@ -1,3 +1,4 @@
+import { createNotificationIdentity } from './notification-identity.js';
 import { createPerceptionStore, perceptionContext } from './multimodal-perception.js';
 import { createPerceptionRoutes } from './perception-routes.js';
 import { createLubdubInbox } from './lubdub-inbox.js';
@@ -73,6 +74,7 @@ const port = Number(process.env.PORT || 8787);
 let serverZenMuxRoute = configuredZenMuxRoute(process.env);
 const chatJobs = createChatJobs(port);
 const dataDir = process.env.LUMI_DATA_DIR || join(process.cwd(), "data");
+const notificationIdentity = createNotificationIdentity({ dataDir, secret: () => process.env.LUMI_PUSH_API_TOKEN || '', baseURL: () => process.env.LUMI_PUBLIC_BASE_URL || 'https://lumi-api.yanvn.top' });
 const perceptionStore = createPerceptionStore(dataDir);
 const perceptionRoutes = createPerceptionRoutes(perceptionStore, {authorized:pushRequestAuthorized,send,readJSON:limitedJSONBody,readBinary:binaryBody});
 const kimiHarnessConfig = harnessConfig();
@@ -1692,6 +1694,8 @@ function apnsBearerToken() {
 }
 
 async function sendAPNs(device, message, metadata = null, voip = false, background = false) {
+  const threadId = metadata?.threadId || device.threadId || "default";
+  const sender = !background && !voip ? await notificationIdentity.sender((await readThreads())[threadId]) : null;
   const host = device.environment === "sandbox" ? "https://api.sandbox.push.apple.com" : "https://api.push.apple.com";
   const bearer = apnsBearerToken();
   const client = connect(host);
@@ -1721,7 +1725,7 @@ async function sendAPNs(device, message, metadata = null, voip = false, backgrou
     request.on("error", (error) => { clearTimeout(timeout); client.destroy(); reject(error); });
     request.end(JSON.stringify(background ? { aps: { "content-available": 1 }, ...(metadata || {}) } : voip
       ? { aps: {}, ...(metadata || {}) }
-      : { aps: { alert: { title: metadata?.kind === "incoming_call" ? "沈屿来电" : "沈屿", body: pushText(message) }, category: "LUMI_MESSAGE", sound: "default", "mutable-content": 1 }, ...(metadata || {}) }));
+      : { aps: { alert: { title: metadata?.kind === "incoming_call" ? `${sender.senderName}来电` : sender.senderName, body: pushText(message) }, category: "LUMI_MESSAGE", sound: "default", "mutable-content": 1 }, ...(metadata || {}), threadId, ...sender }));
   });
 }
 
@@ -4715,6 +4719,20 @@ const server = createServer(async (req, res) => {
   let callReservationID;
   try {
     const url = new URL(req.url, `http://${req.headers.host}`);
+    if (url.pathname === '/v1/push/identity' && req.method === 'PUT') {
+      if (!pushRequestAuthorized(req)) return send(res, 401, { error: 'unauthorized' });
+      const input = await limitedJSONBody(req, 720000);
+      try { await notificationIdentity.save(input.avatarBase64); }
+      catch (error) { if (error.message === 'invalid_avatar') return send(res, 400, { error: 'invalid_avatar' }); throw error; }
+      return send(res, 200, { saved: true });
+    }
+    const notificationAvatar = url.pathname.match(/^\/v1\/push\/avatar\/([a-f0-9]{64})$/);
+    if (notificationAvatar && req.method === 'GET') {
+      const jpeg = await notificationIdentity.image(notificationAvatar[1], url.searchParams.get('expires'), url.searchParams.get('signature'));
+      if (!jpeg) return send(res, 404, { error: 'avatar_unavailable' });
+      res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' });
+      return res.end(jpeg);
+    }
     if (await perceptionRoutes(req,res,url)) return;
     if (url.pathname.startsWith("/v1/companions/")) return await companionPages(req, res, url);
     if (url.pathname.startsWith("/v1/lubdub/")) return await proxyLubdub(req, res, url);
