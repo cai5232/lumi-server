@@ -17,6 +17,9 @@ function redact(text, secrets) {
     .replace(/([?&](?:api[_-]?key|token|password|secret)=)[^\s&#]+/gi, "$1[已隐藏凭据]");
 }
 
+// Stable across client/server reports of the same request, including late reports.
+export const requestFailureContextID = event => `request_failure:${event.requestId || event.id}`;
+
 export class RequestFailureStore {
   constructor(path) {
     this.path = path;
@@ -78,6 +81,24 @@ export class RequestFailureStore {
     });
   }
 
+  async editableMessages(threadId, resetAt, { excludedMessageIDs = [], historyStart, compacted = false } = {}) {
+    const excluded = new Set(excludedMessageIDs), cutoff = Date.parse(resetAt), groups = new Map();
+    for (const event of await this.read()) {
+      const at = Date.parse(event.requestedAt || event.failedAt), id = requestFailureContextID(event);
+      if (event.threadId !== threadId || excluded.has(id) || !Number.isFinite(at) ||
+          (Number.isFinite(cutoff) && at <= cutoff) || (compacted && Number.isFinite(historyStart) && at < historyStart)) continue;
+      if (!groups.has(id)) groups.set(id, []);
+      groups.get(id).push(event);
+    }
+    return [...groups].map(([id, reports]) => {
+      const original = reports.find(event => event.source === "server" && event.message?.trim()) || reports.find(event => event.message?.trim()) || reports[0];
+      const error = reports.find(event => event.source === "server") || original;
+      const status = error.status || String(error.error || "").match(/HTTP\s+(\d{3})/)?.[1];
+      return { id, role: "user", content: `【发送失败${status ? ` · HTTP ${status}` : ""}】\n${original.message || "（无文字或仅附件）"}\n\n错误：${error.error || "请求失败"}`,
+        createdAt: original.requestedAt || original.failedAt, requestFailure: true };
+    });
+  }
+
   async timeline(threadId, resetAt, options = {}) {
     let entries;
     await this.change(events => {
@@ -93,7 +114,7 @@ export class RequestFailureStore {
     return entries.map(({ at, content, ids }) => ({ at, content, ids }));
   }
 
-  timelineEntries(events, threadId, resetAt, { userInput = "", historyStart, compacted = false, incremental = false, now = Date.now() } = {}) {
+  timelineEntries(events, threadId, resetAt, { userInput = "", historyStart, compacted = false, incremental = false, excludedMessageIDs = [], now = Date.now() } = {}) {
     const cutoff = Date.parse(resetAt);
     // Old SDK resumes used historical entries but never actually sent them.
     // Backfill recent observations once; avoid replaying an entire old archive.
@@ -101,8 +122,9 @@ export class RequestFailureStore {
       ? !event.incrementalDeliveredAt && (!event.deliveredAt || Date.parse(event.failedAt) >= now - 24 * 60 * 60_000)
       : !event.deliveredAt;
     const sendAt = event => Date.parse(event.requestedAt || event.failedAt);
-    const groups = new Map();
+    const groups = new Map(), excluded = new Set(excludedMessageIDs);
     for (const event of events) {
+      if (excluded.has(requestFailureContextID(event))) continue;
       if (event.threadId !== threadId || (Number.isFinite(cutoff) && sendAt(event) <= cutoff)) continue;
       const key = event.requestId || event.id;
       if (!groups.has(key)) groups.set(key, []);

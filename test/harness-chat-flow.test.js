@@ -115,6 +115,19 @@ const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
     assert.ok(observed.every(row=>row.incrementalDeliveredAt),'only after the current SDK input really contains observations are they acknowledged');
     const continued=await chat('再正常续聊');assert.equal(continued.status,200,await continued.clone().text());
     const continuedInput=JSON.stringify((await calls())[4].input);assert.doesNotMatch(continuedInput,/HTTP 502 Bad Gateway/,'observations are not resent on every resume');
+    console.log('harness-test-phase: removable-failure-context');
+    const removable=await chat('FAIL_HARNESS_REMOVABLE');assert.equal(removable.status,503);
+    const context=await (await fetch(base+'/v1/chats/default/context',{headers})).json();
+    const failureRow=context.messages.find(m=>m.requestFailure && m.content.includes('FAIL_HARNESS_REMOVABLE'));
+    assert.ok(failureRow,'failed request is present in the existing context selector');
+    const excluded=await fetch(base+'/v1/chats/default/context',{method:'PATCH',headers,body:JSON.stringify({messageIDs:[failureRow.id]})});
+    assert.equal(excluded.status,200,await excluded.clone().text());
+    assert.ok(!(await excluded.json()).messages.some(m=>m.id===failureRow.id));
+    assert.match(await readFile(join(dir,'request-failures.json'),'utf8'),/FAIL_HARNESS_REMOVABLE/,'diagnostic archive remains intact');
+    await stop();await start();
+    const afterExclusion=await chat('选中的失败记录删除后继续');assert.equal(afterExclusion.status,200,await afterExclusion.clone().text());
+    const cleanCall=(await calls()).at(-1);assert.equal(cleanCall.resume,firstCalls[0].session,'exclusion never silently creates another session');
+    assert.doesNotMatch(JSON.stringify(cleanCall.input),/FAIL_HARNESS_REMOVABLE/,'excluded failure is absent from subsequent SDK input');
     console.log('harness-test-phase: manual-window');
     // Seed an application-owned compacted window without deleting the archive.
     await stop();

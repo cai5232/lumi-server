@@ -2135,9 +2135,14 @@ function modelChatMessages(thread) {
     .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
 }
 
-function editableChatContext(thread) {
-  return { messages: modelChatMessages(thread).map(({ id, role, content, createdAt, imageAttachmentCount }) =>
-    ({ id, role, content, createdAt, imageAttachmentCount })) };
+async function editableChatContext(thread) {
+  const messages = modelChatMessages(thread).map(({ id, role, content, createdAt, imageAttachmentCount }) =>
+    ({ id, role, content, createdAt, imageAttachmentCount }));
+  const failures = await requestFailures.editableMessages(thread.id, thread.contextResetAt, {
+    excludedMessageIDs: thread.contextExcludedMessageIDs || [], compacted: Boolean(thread.compactedAt),
+    historyStart: Date.parse(messages[0]?.createdAt)
+  });
+  return { messages: [...messages, ...failures].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)) };
 }
 
 function messageTokens(messages) { return messages.reduce((total, message) => total + estimateTokens(withUserMessageTimestamp(message, historicalModelContent(message.modelContent || message.content, message.toolCalls) || message.content)) + 8 + (message.role === "assistant" && message.precedingUserModelContent ? estimateTokens(historicalModelContent(message.precedingUserModelContent)) + 8 : 0), 0); }
@@ -3451,7 +3456,8 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
     ? await requestFailures.timeline(thread.id, thread.contextResetAt, {
       userInput: proactive ? "" : worldBookInput,
       historyStart: Date.parse(relevantMessages[0]?.createdAt),
-      compacted: hasCompactedContext, incremental: ["kimi-harness", "kimi-acp"].includes(customProvider?.runtime)
+      compacted: hasCompactedContext, incremental: ["kimi-harness", "kimi-acp"].includes(customProvider?.runtime),
+      excludedMessageIDs: thread.contextExcludedMessageIDs || []
     }).catch(error => {
       console.warn(`request failure history unavailable: ${error.message}`);
       return [];
@@ -6202,7 +6208,7 @@ const server = createServer(async (req, res) => {
       if (req.method === "GET") {
         const threads = await readThreads();
         if (!Object.hasOwn(threads, id)) return send(res, 404, { error: "chat_not_found" });
-        return send(res, 200, editableChatContext(threads[id]));
+        return send(res, 200, await editableChatContext(threads[id]));
       }
       if (req.method !== "PATCH") return send(res, 405, { error: "method_not_allowed" });
       const input = await limitedJSONBody(req, 3_600_000);
@@ -6218,7 +6224,7 @@ const server = createServer(async (req, res) => {
         const threads = await readThreads();
         if (!Object.hasOwn(threads, id)) return send(res, 404, { error: "chat_not_found" });
         const thread = threads[id];
-        const active = new Set(modelChatMessages(thread).map(message => message.id));
+        const active = new Set((await editableChatContext(thread)).messages.map(message => message.id));
         const excluded = new Set(thread.contextExcludedMessageIDs || []);
         if (input.messageIDs.some(id => !active.has(id) && !excluded.has(id))) {
           return send(res, 409, { error: "有选中的消息已不在当前上下文，可能已被压缩。请重新读取。" });
@@ -6236,7 +6242,7 @@ const server = createServer(async (req, res) => {
         delete thread.callWorldBookActivation;
         delete thread.liveAttentionEvents;
         await saveThreads(threads);
-        return send(res, 200, editableChatContext(thread));
+        return send(res, 200, await editableChatContext(thread));
       } finally {
         activeChatThreads.delete(id);
       }

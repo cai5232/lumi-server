@@ -68,3 +68,27 @@ test("incremental SDK delivery recovers recent legacy acknowledgements once and 
   assert.equal(bounded.ids.length,3);assert.ok(bounded.content.length<6300);assert.deepEqual(bounded.ids,['17','18','19']);
  } finally {await rm(directory,{recursive:true,force:true});}
 });
+
+test('failed messages are independently selectable; exclusions cover pinned, pending, late duplicate reports and restart', async () => {
+ const directory=await mkdtemp(join(tmpdir(),'lumi-failure-context-'));
+ try {
+  const store=new RequestFailureStore(join(directory,'failures.json')), at=new Date().toISOString();
+  const rejected={threadId:'default',requestId:'rejected-request',source:'server',message:'被拒绝的原话',error:'Kimi 上游 HTTP 400：request rejected',status:400,requestedAt:at,failedAt:at};
+  await store.recordAll([rejected,{...rejected,source:'client',status:null,error:'HTTP 400'},{...rejected,threadId:'other',requestId:'other-request'},{...rejected,requestId:'unselected-request',message:'其他失败记录'}]);
+  const rows=await store.editableMessages('default',null);
+  assert.equal(rows.length,2);assert.equal(rows[0].id,'request_failure:rejected-request');assert.match(rows[0].content,/发送失败 · HTTP 400.*\n被拒绝的原话/);
+  await store.timeline('default',null,{incremental:true}); // Pin history entries as the live path does.
+  const excludedMessageIDs=[rows[0].id];
+  const restarted=new RequestFailureStore(store.path);
+  assert.equal((await restarted.editableMessages('default',null,{excludedMessageIDs})).length,1);
+  for(const incremental of [false,true]) {
+   const timeline=await restarted.timeline('default',null,{incremental,excludedMessageIDs});
+   assert.doesNotMatch(JSON.stringify(timeline),/被拒绝的原话/);assert.match(JSON.stringify(timeline),/其他失败记录/);
+  }
+  await restarted.recordAll([{...rejected,source:'late-client'}]);
+  assert.equal((await restarted.editableMessages('default',null,{excludedMessageIDs})).length,1);
+  assert.equal((await restarted.read()).length,5,'exclusion preserves original diagnostics');
+  assert.equal((await restarted.editableMessages('other',null,{excludedMessageIDs})).length,1);
+  assert.equal((await restarted.editableMessages('default',new Date(Date.now()+1000).toISOString())).length,0);
+ } finally {await rm(directory,{recursive:true,force:true});}
+});
