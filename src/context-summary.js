@@ -20,11 +20,11 @@ export function contextSummaryMessages(summary, chunk) {
   ];
 }
 
-export async function distillContextBatch(callModel, { summary, chunk, model, customProvider, maxOutputTokens }) {
+export async function distillContextBatch(callModel, { summary, chunk, model, customProvider, maxOutputTokens, disableBusinessTools = false }) {
   const messages = contextSummaryMessages(summary, chunk);
   const result = await callModel({
     messages, provider: 'custom', model, customProvider, maxOutputTokens,
-    cacheCurrentUser: false, disableThinkingRetry: true, singleAttempt: true, returnMetadata: true
+    disableBusinessTools, cacheCurrentUser: false, disableThinkingRetry: true, singleAttempt: true, returnMetadata: true
   });
   if (!isNormalModelCompletion(result?.finishReason)) {
     throw new Error(`distiller did not finish normally: ${result?.finishReason || 'unknown'}`);

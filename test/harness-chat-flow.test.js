@@ -22,10 +22,11 @@ export function query({prompt,options}){return {close(){},async *[Symbol.asyncIt
  await appendFile(${JSON.stringify(capture)},JSON.stringify({resume:options.resume||null,session,system:typeof options.systemPrompt==='string'?options.systemPrompt:options.systemPrompt.prompt,input,tools:options.tools,registered:options.mcpServers.lumi.tools.map(t=>t.name)})+'\\n');
  yield {type:'system',subtype:'init',apiKeySource:'ANTHROPIC_API_KEY',session_id:session};
  if(current.split('<request_failures')[0].includes('FAIL_HARNESS'))throw new Error('SYNTHETIC_KIMI_FAILURE');
+ const summarizing=(typeof options.systemPrompt==='string'?options.systemPrompt:options.systemPrompt.prompt).includes('当前任务：由你整理');
  let text='测试回复';
  if(current.includes('SLEEP_NAG_BLOCK')){if(!options.hooks.Stop?.length)throw Error('MISSING_STOP_HOOK');text='早点睡，晚安。';}
- if(current.includes('MEMORY_TEST')){const tools=options.mcpServers.lumi.tools;await tools.find(t=>t.name==='memory_search').handler({query:'共同回忆'});if(tools.some(t=>['memory_write','memory_update'].includes(t.name)))throw Error('MEMORY_WRITE_TOOL_MUST_BE_DISABLED');text+='<memory>合成记忆</memory>';}
- if(current.includes('STUDIO_TEST')){const tools=options.mcpServers.lumi.tools;const read=await tools.find(t=>t.name==='lumi_chibi_read').handler({path:'templates/小狐狸1.chibi.json'});const document=JSON.parse(JSON.parse(read.content[0].text).content);const preview=await tools.find(t=>t.name==='lumi_chibi_render').handler({document,preview_only:true});if(!preview.content.some(c=>c.type==='image'))throw Error('missing visual preview');const draft=JSON.parse(preview.content[0].text);await tools.find(t=>t.name==='lumi_chibi_send').handler({draft_id:draft.draft_id,caption:'本地模拟画作'});}
+ if(!summarizing&&current.includes('MEMORY_TEST')){const tools=options.mcpServers.lumi.tools;await tools.find(t=>t.name==='memory_search').handler({query:'共同回忆'});if(tools.some(t=>['memory_write','memory_update'].includes(t.name)))throw Error('MEMORY_WRITE_TOOL_MUST_BE_DISABLED');text+='<memory>合成记忆</memory>';}
+ if(!summarizing&&current.includes('STUDIO_TEST')){const tools=options.mcpServers.lumi.tools;const read=await tools.find(t=>t.name==='lumi_chibi_read').handler({path:'templates/小狐狸1.chibi.json'});const document=JSON.parse(JSON.parse(read.content[0].text).content);const preview=await tools.find(t=>t.name==='lumi_chibi_render').handler({document,preview_only:true});if(!preview.content.some(c=>c.type==='image'))throw Error('missing visual preview');const draft=JSON.parse(preview.content[0].text);await tools.find(t=>t.name==='lumi_chibi_send').handler({draft_id:draft.draft_id,caption:'本地模拟画作'});}
  if((typeof options.systemPrompt==='string'?options.systemPrompt:options.systemPrompt.prompt).includes('当前任务：由你整理'))text='<context_summary>【情感与关系】我与言言记得合成约定，原话“下次一起看星星”。未完成：继续聊天。</context_summary>';
  yield {type:'stream_event',event:{type:'message_start',message:{id:'m',usage:{input_tokens:current.includes('SDK_TRANSCRIPT_FULL')?900000:100,cache_read_input_tokens:200}}}};
  yield {type:'stream_event',event:{type:'content_block_delta',delta:{type:'text_delta',text}}};
@@ -128,6 +129,25 @@ const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
     const afterExclusion=await chat('选中的失败记录删除后继续');assert.equal(afterExclusion.status,200,await afterExclusion.clone().text());
     const cleanCall=(await calls()).at(-1);assert.equal(cleanCall.resume,firstCalls[0].session,'exclusion never silently creates another session');
     assert.doesNotMatch(JSON.stringify(cleanCall.input),/FAIL_HARNESS_REMOVABLE/,'excluded failure is absent from subsequent SDK input');
+    console.log('harness-test-phase: manual-clean-compaction');
+    assert.equal((await fetch(base+'/v1/chats/default/context/compact',{method:'POST',headers:{'content-type':'application/json'},body:'{}'})).status,401);
+    const cleanArchiveBefore=JSON.parse(await readFile(join(dir,'threads.json'),'utf8')).default.messages;
+    const cleanId='manual-clean-test-123';
+    const cleanStart=await fetch(base+'/v1/chats/default/context/compact',{method:'POST',headers,body:JSON.stringify({requestId:cleanId,excludeImages:true,excludeFailures:true})});
+    assert.equal(cleanStart.status,202,await cleanStart.clone().text());
+    let cleanState;
+    for(let i=0;i<100;i++) {cleanState=await (await fetch(base+'/v1/chats/default/context/compact/'+cleanId,{headers})).json();if(cleanState.status!=='running')break;await new Promise(r=>setTimeout(r,25));}
+    assert.equal(cleanState.status,'completed',JSON.stringify(cleanState));assert.equal(cleanState.result.rawImagesInNewWindow,0);
+    assert.deepEqual(JSON.parse(await readFile(join(dir,'threads.json'),'utf8')).default.messages,cleanArchiveBefore,'manual compaction preserves the complete permanent archive');
+    const callsAfterClean=(await calls()).length;
+    assert.equal((await fetch(base+'/v1/chats/default/context/compact',{method:'POST',headers,body:JSON.stringify({requestId:cleanId,excludeImages:true,excludeFailures:true})})).status,200);
+    assert.equal((await calls()).length,callsAfterClean,'duplicate job never repeats a paid summary');
+    const cleanChat=await chat('干净窗口继续聊');assert.equal(cleanChat.status,200,await cleanChat.clone().text());
+    const cleanSDKCall=(await calls()).at(-1);assert.equal(cleanSDKCall.resume,null);
+    assert.ok(!cleanSDKCall.input[0].message.content.some(b=>b.type==='image'));
+    assert.doesNotMatch(JSON.stringify(cleanSDKCall.input),/SYNTHETIC_KIMI_FAILURE|FAIL_HARNESS_REMOVABLE|request_failures/);
+    const cleanContext=await (await fetch(base+'/v1/chats/default/context',{headers})).json();
+    assert.ok(!cleanContext.messages.some(m=>m.requestFailure || m.imageAttachmentCount>0));
     console.log('harness-test-phase: manual-window');
     // Seed an application-owned compacted window without deleting the archive.
     await stop();

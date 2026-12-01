@@ -1,3 +1,4 @@
+import { prepareCleanCompaction, cleanSummaryMessages, failureContextResetAt, createManualCompactionJobs } from './manual-context-compaction.js';
 import { createChatHistoryReader, publicChatMessage, extractThinkingText } from './chat-history-reader.js';
 import { createNotificationIdentity } from './notification-identity.js';
 import { createPerceptionStore, perceptionContext } from './multimodal-perception.js';
@@ -47,7 +48,7 @@ import { miniMaxCaptions, elevenLabsCaptions, mp3Duration } from "./sleep-radio-
 import { requestMurmurEmotion } from "./murmur-client.js";
 import { emotionContext as nativeEmotionContext } from "./emotion-native.js";
 import { createNativeMurmurClient, nativeStatusOperations, nativeUpdate } from "./murmur-status.js";
-import { mkdir, readFile, readdir, rename, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rename, unlink, writeFile, copyFile, chmod } from "node:fs/promises";
 import { join } from "node:path";
 import { createHash, createHmac, createCipheriv, createDecipheriv, randomBytes, createPrivateKey, createSign, randomUUID, timingSafeEqual } from "node:crypto";
 import { connect } from "node:http2";
@@ -157,6 +158,7 @@ const worldBookStore = new WorldBookStore(join(dataDir, "world-books.json"));
 const mcpClientStore = new McpClientStore(join(dataDir, "mcp-clients.json"));
 const threadPath = join(dataDir, "threads.json");
 const chatHistoryReader = createChatHistoryReader(threadPath);
+const manualCompactionJobs = createManualCompactionJobs(join(dataDir, "manual-compaction-jobs"));
 const emotionStatePath = join(dataDir, "emotion-state.json");
 const pulseStore = createPulseStore(join(dataDir, "pulse-state.json"));
 const murmurRoutePath = join(dataDir, "murmur-routes.enc.json");
@@ -1337,6 +1339,9 @@ async function saveThreads(threads) {
         threads[id] = current;
         continue;
       }
+      if (incoming) for (const field of ["failureContextResetAt", "contextVisualsExcludedBefore"]) {
+        if (Date.parse(current[field] || "") > (Date.parse(incoming[field] || "") || 0)) incoming[field] = current[field];
+      }
       if (incoming && current.contextExcludedMessageIDs?.length) {
         const exclusions = new Set(incoming.contextExcludedMessageIDs || []);
         if (current.contextExcludedMessageIDs.some(id => !exclusions.has(id))) {
@@ -2137,8 +2142,8 @@ function modelChatMessages(thread) {
 
 async function editableChatContext(thread) {
   const messages = modelChatMessages(thread).map(({ id, role, content, createdAt, imageAttachmentCount }) =>
-    ({ id, role, content, createdAt, imageAttachmentCount }));
-  const failures = await requestFailures.editableMessages(thread.id, thread.contextResetAt, {
+    ({ id, role, content, createdAt, imageAttachmentCount: Date.parse(createdAt) <= Date.parse(thread.contextVisualsExcludedBefore || "") ? 0 : imageAttachmentCount }));
+  const failures = await requestFailures.editableMessages(thread.id, failureContextResetAt(thread), {
     excludedMessageIDs: thread.contextExcludedMessageIDs || [], compacted: Boolean(thread.compactedAt),
     historyStart: Date.parse(messages[0]?.createdAt)
   });
@@ -2232,7 +2237,7 @@ async function searchAndSaveSurf(topic, threadID, context, { provider, model, cu
 
 const loadFriendCircleTools = createFriendCircleTools(process.env.LUMI_FRIEND_CIRCLE_HOST_DIR);
 
-async function callModel({ messages, harnessContext = null, maxOutputTokens, useMaximumModelOutput = false, cacheCurrentUser = true, onUsage, provider = "custom", model: requestedModel = "", mailThreadId = "", autonomous = false, customProvider = null, mcpThreadId = "", mcpRound = 0, disableThinkingRetry = false, emptyResponseRetried = false, proactive = false, toolTrace = [], circleAccess = null, nativeAlarmTurn = null, signal, returnMetadata = false, stream = true, knownInputTokens = null, singleAttempt = false, fitReplyHistory = false, onHistoryFitted }) {
+async function callModel({ messages, harnessContext = null, maxOutputTokens, useMaximumModelOutput = false, cacheCurrentUser = true, onUsage, provider = "custom", model: requestedModel = "", mailThreadId = "", autonomous = false, customProvider = null, mcpThreadId = "", mcpRound = 0, disableThinkingRetry = false, emptyResponseRetried = false, proactive = false, toolTrace = [], circleAccess = null, nativeAlarmTurn = null, signal, returnMetadata = false, stream = true, knownInputTokens = null, singleAttempt = false, disableBusinessTools = false, fitReplyHistory = false, onHistoryFitted }) {
   if (serverZenMuxRoute && !["kimi-harness", "kimi-acp"].includes(customProvider?.runtime) && !(process.env.LUMI_ALLOW_CUSTOM_API_ROUTES === "true" && customProvider)) ({ provider, model: requestedModel, customProvider } = serverZenMuxRoute);
   if (provider !== "custom" || !customProvider) throw new Error("frontend_custom_model_route_required");
   let selected = customProvider;
@@ -2443,10 +2448,11 @@ async function callModel({ messages, harnessContext = null, maxOutputTokens, use
     };
     const startedAt = Date.now();
     const runtime = customProvider.runtime === "kimi-acp" ? kimiAcp : sdkRuntime(model);
+    const harnessTools = disableBusinessTools ? [] : [...anthropicLocalTools, ...memoryTools];
     let result;
     try { result = await runtime.run({ threadId: threadId || "auxiliary", scope: pending?.scope || "auxiliary", messages,
       persona: pending?.persona || await readChatPersona(), historyHash: pending?.historyHash, archiveMessages: pending?.archiveMessages, compactedAt: pending?.compactedAt, noSleepNag: pending?.noSleepNag,
-      tools: [...anthropicLocalTools, ...memoryTools], executeTool,
+      tools: harnessTools, executeTool,
       maxOutputTokens: Number(maxOutputTokens || (useMaximumModelOutput ? 128000 : process.env.LUMI_MAX_OUTPUT_TOKENS || 8192)),
       ephemeral: !pending || !(pending.scope === "chat" || (customProvider.runtime === "kimi-harness" && pending.scope === "wake")) || singleAttempt,
       signal: signal || (proactive ? sentinelGenerationControllers.get(threadId)?.signal : undefined), onUsage });
@@ -2460,7 +2466,7 @@ async function callModel({ messages, harnessContext = null, maxOutputTokens, use
         await recordModelRequest({ id: randomUUID(), createdAt: new Date(startedAt).toISOString(), provider: customProvider.runtime, model,
           status: error.statusCode || 422, durationMs: Date.now() - startedAt, inputTokens: Number(usage.input_tokens || 0) + cache.read + cache.created,
           outputTokens: Number(usage.output_tokens || 0), cachedTokens: cache.read, harness: error.harnessDiagnostic,
-          requestJSON: modelRequestLogJSON({ messages, tools: [...anthropicLocalTools, ...memoryTools] }),
+          requestJSON: modelRequestLogJSON({ messages, tools: harnessTools }),
           responseJSON: modelRequestLogJSON({ error: error.code, usage }) }).catch(() => {});
       }
       throw error;
@@ -2476,7 +2482,7 @@ async function callModel({ messages, harnessContext = null, maxOutputTokens, use
     await recordModelRequest({ id: randomUUID(), createdAt: new Date(startedAt).toISOString(), provider: customProvider.runtime, model,
       status: 200, durationMs: Date.now() - startedAt, inputTokens: Number(usage.input_tokens || 0) + cache.read + cache.created,
       outputTokens: Number(usage.output_tokens || 0), cachedTokens: cache.read,
-      harness: result.diagnostic, requestJSON: modelRequestLogJSON({ messages, tools: [...anthropicLocalTools, ...memoryTools] }),
+      harness: result.diagnostic, requestJSON: modelRequestLogJSON({ messages, tools: harnessTools }),
       responseJSON: modelRequestLogJSON({ content: result.content, usage, finishReason: result.finishReason }) }).catch(() => {});
     if (returnMetadata) return { content: result.content, finishReason: result.finishReason };
     const text = result.thinking ? `<thinking>${result.thinking}</thinking>\n${result.content}` : result.content;
@@ -3136,7 +3142,7 @@ function compactionMessageBody(message, visibleOnly = false) {
   return String(historicalModelContent(message.modelContent || message.content, message.toolCalls) || message.content || "").trim();
 }
 
-async function compactContext(thread, plan, { model, customProvider }) {
+async function compactContext(thread, plan, { model, customProvider, cleanWindow = false }) {
   const summary = String(thread.contextSummary || "").trim();
   // The relay may expose a smaller window than the published model spec.
   const sonnet55 = /(?:^|\/)claude-sonnet-5[.-]5(?:$|[-:@])/i.test(model);
@@ -3193,7 +3199,7 @@ async function compactContext(thread, plan, { model, customProvider }) {
   if (!throughMessageId) return false;
 
   console.info("[compaction] distilling one request chars=" + chunk.length + " summaryChars=" + summary.length);
-  const result = await distillContextBatch(callModel, { summary, chunk, model, customProvider, maxOutputTokens });
+  const result = await distillContextBatch(callModel, { summary, chunk, model, customProvider, maxOutputTokens, disableBusinessTools: cleanWindow });
   thread.contextSummary = result.summary;
   thread.compactionCount = (thread.compactionCount || 0) + 1;
   thread.compactedAt = new Date().toISOString();
@@ -3450,10 +3456,11 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
   const pendingSleepIDs = new Set(sleepInbox(thread).map(message => message.id));
   const historicalImages = new Map(await Promise.all(relevantMessages
     .filter(message => message.role === "user" && message.modelImageIDs?.length &&
+      !(Date.parse(message.createdAt) <= Date.parse(thread.contextVisualsExcludedBefore || "")) &&
       (!hasCompactedContext || pendingSleepIDs.has(message.id)))
     .map(async message => [message.id, await loadChatImages(dataDir, message.modelImageIDs)])));
   const failureTimeline = !callMode && !desktopCompanion
-    ? await requestFailures.timeline(thread.id, thread.contextResetAt, {
+    ? await requestFailures.timeline(thread.id, failureContextResetAt(thread), {
       userInput: proactive ? "" : worldBookInput,
       historyStart: Date.parse(relevantMessages[0]?.createdAt),
       compacted: hasCompactedContext, incremental: ["kimi-harness", "kimi-acp"].includes(customProvider?.runtime),
@@ -6199,6 +6206,57 @@ const server = createServer(async (req, res) => {
       const saved = await saveChatPersona(input.prompt, input.revision);
       if (!saved) return send(res, 409, { error: "提示词已更新。请重新读取最新版本，再合并你的修改。" });
       return send(res, 200, saved);
+    }
+    const manualCompactMatch = url.pathname.match(/^\/v1\/chats\/([^/]+)\/context\/compact(?:\/([a-zA-Z0-9_-]{8,128}))?$/);
+    if (manualCompactMatch) {
+      if (!pushRequestAuthorized(req)) return send(res, 401, { error: "unauthorized" });
+      const id = decodeURIComponent(manualCompactMatch[1]);
+      if (req.method === "GET" && manualCompactMatch[2]) {
+        const state = await manualCompactionJobs.read(id, manualCompactMatch[2]);
+        return state ? send(res,200,state) : send(res,404,{error:"compaction_job_not_found"});
+      }
+      if (req.method !== "POST" || manualCompactMatch[2]) return send(res,405,{error:"method_not_allowed"});
+      const input = await limitedJSONBody(req,4000);
+      if (!/^[a-zA-Z0-9_-]{8,128}$/.test(input.requestId || "") || input.excludeImages !== true || input.excludeFailures !== true) return send(res,400,{error:"explicit_clean_compaction_options_required"});
+      const state = await manualCompactionJobs.start(id,input.requestId,async()=>{
+        if (activeChatThreads.has(id) || foregroundCalls.has(id) || backgroundCompactionJobs.has(id) || (id === "default" && keepaliveInFlight)) throw new Error("聊天或压缩正在进行；本次未调用模型，请稍后再试。");
+        activeChatThreads.add(id);
+        try {
+          const all = await readThreads(), original = all[id];
+          if (!original) throw new Error("chat_not_found");
+          const route = await harnessRoutes.route(id);
+          if (!route || route.customProvider.runtime !== "kimi-harness") throw new Error("当前手动清理仅支持已选 CC Harness 路线，不自动切换供应商。");
+          const originalHash = historyFingerprint(original.messages || []), previousSummary = original.contextSummary || "", previousWindow = original.compactedAt;
+          const cutoff = new Date().toISOString(), backup = join(dataDir,"backups","clean-compaction-" + input.requestId);
+          await mkdir(backup,{recursive:true});
+          for (const name of ["threads.json","request-failures.json"]) { try {await copyFile(join(dataDir,name),join(backup,name));await chmod(join(backup,name),0o600);}catch(e){if(e.code!=="ENOENT")throw e;} }
+          const sessionBackup = join(backup,"harness-sessions");
+          await mkdir(sessionBackup,{recursive:true});
+          try {for(const name of await readdir(join(kimiHarnessConfig.root,"sessions"))) if(name.endsWith(".json")) {await copyFile(join(kimiHarnessConfig.root,"sessions",name),join(sessionBackup,name));await chmod(join(sessionBackup,name),0o600);}}catch(e){if(e.code!=="ENOENT")throw e;}
+          const {thread, counts} = prepareCleanCompaction(original,await requestFailures.read(),cutoff);
+          thread.chatRuntime = "kimi-harness";
+          const plan = compactionPlan(thread,Infinity);
+          if (!plan?.olderMessages.length) throw new Error("没有可整理的有效文字，本次未调用模型。");
+          plan.olderMessages = cleanSummaryMessages(plan.olderMessages);
+          const lastSource = plan.olderMessages.at(-1).id;
+          if (!await compactContext(thread,plan,{...route,cleanWindow:true}) || thread.compactedThroughMessageId !== lastSource || thread.compactedMessageOffset) throw new Error("摘要未完整覆盖所选历史，未切换会话；原档案保持不变。");
+          const tail = activeChatMessages(thread), tailCount = tail.length;
+          const previous = chatPersistenceQueues.get(id) || Promise.resolve();
+          const operation = previous.catch(()=>{}).then(async()=>{
+            const fresh = await readThreads(), current = fresh[id];
+            if (!current || current.contextResetAt !== original.contextResetAt || historyFingerprint(current.messages || []) !== originalHash || (current.contextSummary || "") !== previousSummary || current.compactedAt !== previousWindow) throw new Error("压缩期间历史发生变化，未覆盖原记录；请重新核查。");
+            for (const field of ["contextSummary","compactionCount","compactedAt","compactedThroughMessageId","compactedMessageOffset","compactedMessageVisibleOnly","activeContextStartMessageId","contextExcludedMessageIDs","failureContextResetAt","contextVisualsExcludedBefore"]) current[field] = thread[field];
+            clearContextCache(current);
+            await saveThreads(fresh);
+          });
+          const pending = operation.catch(()=>{}); chatPersistenceQueues.set(id,pending);
+          try {await operation;}finally{if(chatPersistenceQueues.get(id)===pending)chatPersistenceQueues.delete(id);}
+          compactionRetryAfter.delete(id);compactionRetryRoutes.delete(id);
+          setCompactionDiagnostics(id,{status:"succeeded",mode:"manual_clean_window",completedAt:new Date().toISOString()});
+          return { ...counts, retainedOriginalMessages: tailCount, firstRetainedAt: tail[0]?.createdAt, summaryChars: thread.contextSummary.length, archiveMessages: original.messages.length, rawImagesInNewWindow:0, failedObservationsInNewWindow:0, newSessionOnNextMessage:true, backup:backup.split('/').at(-1) };
+        } finally {activeChatThreads.delete(id);}
+      });
+      return send(res,state.status === "running" ? 202 : 200,state);
     }
     const chatContextMatch = url.pathname.match(/^\/v1\/chats\/([^/]+)\/context$/);
     if (chatContextMatch) {
