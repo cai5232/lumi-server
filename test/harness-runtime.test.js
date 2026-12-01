@@ -262,3 +262,14 @@ test('SDK unknown errors retain upstream status and rejection reason without ret
     assert.equal(calls.length,3,'no automatic paid retry');
   } finally {await rm(root,{recursive:true,force:true});}
 });
+
+
+test('auxiliary summary effort override leaves the main chat effort at max', async()=>{
+ const {root,config}=await fixture(),calls=[];config.effort='max';
+ try {
+  const runtime=createHarnessRuntime(config,{loadSDK:async()=>fakeSDK(calls)});
+  await runtime.run(turn({scope:'auxiliary',ephemeral:true,effort:'low',maxOutputTokens:32768}));
+  await runtime.run(turn());
+  assert.equal(calls[0].options.effort,'low');assert.equal(calls[1].options.effort,'max');assert.equal(config.effort,'max');
+ } finally {await rm(root,{recursive:true,force:true});}
+});

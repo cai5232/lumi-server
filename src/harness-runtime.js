@@ -83,9 +83,11 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
     },
     async run(args) { return this.runOnce(args); },
     async runOnce({ threadId, scope = 'chat', messages, persona, tools = [], executeTool, historyHash, archiveMessages, compactedAt,
-      signal, noSleepNag, onEvent = () => {}, onUsage = () => {}, ephemeral = false, maxOutputTokens = 8192 }) {
+      signal, noSleepNag, onEvent = () => {}, onUsage = () => {}, ephemeral = false, maxOutputTokens = 8192, effort: requestedEffort }) {
       if (!config.enabled) throw Object.assign(new Error('Harness 尚未启用'), { statusCode: 503 });
       const env = harnessEnvironment(config);
+      const effort = requestedEffort || config.effort || 'low';
+      if (!['low','medium','high','max'].includes(effort)) throw new Error('invalid_harness_effort');
       const sleepGuard = noSleepNag && config.noSleepNagEnabled !== false ? createSleepNagGuard(noSleepNag) : null;
       if (!Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 1 || maxOutputTokens >= config.contextTokens) {
         throw new Error('Kimi Harness 输出预算超出已配置的模型窗口');
@@ -110,7 +112,7 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
         previous = ephemeral ? null : await store.read(key);
         const system = messages.filter(m => m.role === 'system' || m.role === 'developer').map(m => m.content).join('\n\n');
         const definition = fingerprint({ system, persona, tools, model: config.model, baseURL: config.baseURL,
-          credential: fingerprint(config.key), contextTokens: config.contextTokens, effort: config.effort || 'low', sdk: '0.3.330', policy: 'lumi-managed-compaction-v1' });
+          credential: fingerprint(config.key), contextTokens: config.contextTokens, effort, sdk: '0.3.330', policy: 'lumi-managed-compaction-v1' });
         const windowChanged = Boolean(previous && compactedAt && (
           Object.hasOwn(previous, 'compactedAt') ? previous.compactedAt !== compactedAt :
           Date.parse(compactedAt || '') > Date.parse(previous.diagnostic?.at || previous.startedAt || '')
@@ -173,7 +175,7 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
           return { decision: 'block', reason: 'Lumi owns emotional summaries and exact recent turns; compact at application turn boundaries.' };
         };
         q = sdk.query({ prompt: (async function* () { yield { type: 'user', message: { role: 'user', content: input }, parent_tool_use_id: null }; })(), options: {
-          cwd, env, model: config.model, effort: config.effort || 'low', title: 'Lumi', systemPrompt: { type: 'custom', prompt: system, snapshot: false }, settingSources: ['project'], tools: [], skills: [],
+          cwd, env, model: config.model, effort, title: 'Lumi', systemPrompt: { type: 'custom', prompt: system, snapshot: false }, settingSources: ['project'], tools: [], skills: [],
           allowedTools: allowed, strictMcpConfig: true, mcpServers: { lumi: server }, permissionMode: 'dontAsk',
           includePartialMessages: true, maxTurns: config.maxTurns, abortController: abort,
           stderr: chunk => { stderr = (stderr + chunk).slice(-2000); },
@@ -237,7 +239,7 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
         if (compacted) throw Object.assign(new Error('检测到非预期的原生压缩；本轮未提交，请由 Lumi 压缩换窗后继续'), { code: 'unexpected_harness_compaction', statusCode: 503 });
         const lastUsage = usageById.get(lastMessageId) || [...usageById.values()].at(-1) || result.usage || {};
         onUsage(lastUsage);
-        const diagnostic = { runtime: 'kimi-harness', mode, scope, ephemeral, sessionReason, definitionChanged, archiveChangeCount: changes.length, effort: config.effort || 'low', model: config.model, sessionId, at: new Date().toISOString(),
+        const diagnostic = { runtime: 'kimi-harness', mode, scope, ephemeral, sessionReason, definitionChanged, archiveChangeCount: changes.length, effort, model: config.model, sessionId, at: new Date().toISOString(),
           ...(sleepGuard ? { noSleepNag: sleepGuard.diagnostic() } : {}),
           usage: result.usage || {}, lastUsage, calls: usageById.size, textStreamed: hadTextDelta && !sleepGuard, textBufferedForGuard: Boolean(sleepGuard),
           contextTokens: config.contextTokens, maxOutputTokens: effectiveMaxOutputTokens, cacheTTL: 'provider_default_unverified', requestedCacheTTL: config.cacheTTL || '1h', costUSD: null };

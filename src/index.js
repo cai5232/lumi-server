@@ -2237,7 +2237,7 @@ async function searchAndSaveSurf(topic, threadID, context, { provider, model, cu
 
 const loadFriendCircleTools = createFriendCircleTools(process.env.LUMI_FRIEND_CIRCLE_HOST_DIR);
 
-async function callModel({ messages, harnessContext = null, maxOutputTokens, useMaximumModelOutput = false, cacheCurrentUser = true, onUsage, provider = "custom", model: requestedModel = "", mailThreadId = "", autonomous = false, customProvider = null, mcpThreadId = "", mcpRound = 0, disableThinkingRetry = false, emptyResponseRetried = false, proactive = false, toolTrace = [], circleAccess = null, nativeAlarmTurn = null, signal, returnMetadata = false, stream = true, knownInputTokens = null, singleAttempt = false, disableBusinessTools = false, fitReplyHistory = false, onHistoryFitted }) {
+async function callModel({ messages, harnessContext = null, maxOutputTokens, useMaximumModelOutput = false, cacheCurrentUser = true, onUsage, provider = "custom", model: requestedModel = "", mailThreadId = "", autonomous = false, customProvider = null, mcpThreadId = "", mcpRound = 0, disableThinkingRetry = false, emptyResponseRetried = false, proactive = false, toolTrace = [], circleAccess = null, nativeAlarmTurn = null, signal, returnMetadata = false, stream = true, knownInputTokens = null, singleAttempt = false, disableBusinessTools = false, harnessEffort, fitReplyHistory = false, onHistoryFitted }) {
   if (serverZenMuxRoute && !["kimi-harness", "kimi-acp"].includes(customProvider?.runtime) && !(process.env.LUMI_ALLOW_CUSTOM_API_ROUTES === "true" && customProvider)) ({ provider, model: requestedModel, customProvider } = serverZenMuxRoute);
   if (provider !== "custom" || !customProvider) throw new Error("frontend_custom_model_route_required");
   let selected = customProvider;
@@ -2451,7 +2451,7 @@ async function callModel({ messages, harnessContext = null, maxOutputTokens, use
     const harnessTools = disableBusinessTools ? [] : [...anthropicLocalTools, ...memoryTools];
     let result;
     try { result = await runtime.run({ threadId: threadId || "auxiliary", scope: pending?.scope || "auxiliary", messages,
-      persona: pending?.persona || await readChatPersona(), historyHash: pending?.historyHash, archiveMessages: pending?.archiveMessages, compactedAt: pending?.compactedAt, noSleepNag: pending?.noSleepNag,
+      persona: pending?.persona || await readChatPersona(), effort: harnessEffort, historyHash: pending?.historyHash, archiveMessages: pending?.archiveMessages, compactedAt: pending?.compactedAt, noSleepNag: pending?.noSleepNag,
       tools: harnessTools, executeTool,
       maxOutputTokens: Number(maxOutputTokens || (useMaximumModelOutput ? 128000 : process.env.LUMI_MAX_OUTPUT_TOKENS || 8192)),
       ephemeral: !pending || !(pending.scope === "chat" || (customProvider.runtime === "kimi-harness" && pending.scope === "wake")) || singleAttempt,
@@ -3153,7 +3153,7 @@ async function compactContext(thread, plan, { model, customProvider, cleanWindow
   // Anthropic Messages requires max_tokens. OpenAI-compatible routes can use their own default.
   const promptTokens = requestInputTokens({ messages: contextSummaryMessages(summary, "") });
   const maxOutputTokens = nativeAnthropic
-    ? (sonnet55 ? Math.min(128_000, Math.floor(modelContextTokens / 3)) : Number(process.env.LUMI_MAX_OUTPUT_TOKENS || 8192))
+    ? (cleanWindow ? Math.min(32768,Math.floor(modelContextTokens / 3)) : sonnet55 ? Math.min(128_000, Math.floor(modelContextTokens / 3)) : Number(process.env.LUMI_MAX_OUTPUT_TOKENS || 8192))
     : undefined;
   let remainingTokens = modelContextTokens - promptTokens - (maxOutputTokens || 0);
   if (remainingTokens <= 0) throw new Error("existing summary leaves no room in the model context for history");
@@ -3199,7 +3199,7 @@ async function compactContext(thread, plan, { model, customProvider, cleanWindow
   if (!throughMessageId) return false;
 
   console.info("[compaction] distilling one request chars=" + chunk.length + " summaryChars=" + summary.length);
-  const result = await distillContextBatch(callModel, { summary, chunk, model, customProvider, maxOutputTokens, disableBusinessTools: cleanWindow });
+  const result = await distillContextBatch(callModel, { summary, chunk, model, customProvider, maxOutputTokens, disableBusinessTools: cleanWindow, ...(cleanWindow ? {harnessEffort:"low"} : {}) });
   thread.contextSummary = result.summary;
   thread.compactionCount = (thread.compactionCount || 0) + 1;
   thread.compactedAt = new Date().toISOString();

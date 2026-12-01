@@ -19,7 +19,7 @@ export const createSdkMcpServer=options=>options;
 export function query({prompt,options}){return {close(){},async *[Symbol.asyncIterator](){
  const input=[];for await(const m of prompt)input.push(m);
  const session=options.resume||randomUUID();const blocks=input[0].message.content;const current=blocks.filter(b=>b.type==='text').at(-1)?.text||'';
- await appendFile(${JSON.stringify(capture)},JSON.stringify({resume:options.resume||null,session,system:typeof options.systemPrompt==='string'?options.systemPrompt:options.systemPrompt.prompt,input,tools:options.tools,registered:options.mcpServers.lumi.tools.map(t=>t.name)})+'\\n');
+ await appendFile(${JSON.stringify(capture)},JSON.stringify({resume:options.resume||null,session,system:typeof options.systemPrompt==='string'?options.systemPrompt:options.systemPrompt.prompt,input,tools:options.tools,registered:options.mcpServers.lumi.tools.map(t=>t.name),effort:options.effort,outputLimit:options.env.CLAUDE_CODE_MAX_OUTPUT_TOKENS})+'\\n');
  yield {type:'system',subtype:'init',apiKeySource:'ANTHROPIC_API_KEY',session_id:session};
  if(current.split('<request_failures')[0].includes('FAIL_HARNESS'))throw new Error('SYNTHETIC_KIMI_FAILURE');
  const summarizing=(typeof options.systemPrompt==='string'?options.systemPrompt:options.systemPrompt.prompt).includes('当前任务：由你整理');
@@ -139,6 +139,7 @@ const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
     for(let i=0;i<100;i++) {cleanState=await (await fetch(base+'/v1/chats/default/context/compact/'+cleanId,{headers})).json();if(cleanState.status!=='running')break;await new Promise(r=>setTimeout(r,25));}
     assert.equal(cleanState.status,'completed',JSON.stringify(cleanState));assert.equal(cleanState.result.rawImagesInNewWindow,0);
     assert.deepEqual(JSON.parse(await readFile(join(dir,'threads.json'),'utf8')).default.messages,cleanArchiveBefore,'manual compaction preserves the complete permanent archive');
+    const summaryCall=(await calls()).at(-1);assert.equal(summaryCall.effort,'low');assert.ok(Number(summaryCall.outputLimit)>8192 && Number(summaryCall.outputLimit)<=32768);assert.deepEqual(summaryCall.registered,[]);
     const callsAfterClean=(await calls()).length;
     assert.equal((await fetch(base+'/v1/chats/default/context/compact',{method:'POST',headers,body:JSON.stringify({requestId:cleanId,excludeImages:true,excludeFailures:true})})).status,200);
     assert.equal((await calls()).length,callsAfterClean,'duplicate job never repeats a paid summary');
