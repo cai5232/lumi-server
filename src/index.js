@@ -1,3 +1,4 @@
+import { createEventideStore, eventideTools } from './eventide.js';
 import { visibleResponse } from './visible-response.js';
 import { prepareCleanCompaction, cleanSummaryMessages, failureContextResetAt, createManualCompactionJobs } from './manual-context-compaction.js';
 import { createChatHistoryReader, publicChatMessage, extractThinkingText } from './chat-history-reader.js';
@@ -162,6 +163,7 @@ const chatHistoryReader = createChatHistoryReader(threadPath);
 const manualCompactionJobs = createManualCompactionJobs(join(dataDir, "manual-compaction-jobs"));
 const emotionStatePath = join(dataDir, "emotion-state.json");
 const pulseStore = createPulseStore(join(dataDir, "pulse-state.json"));
+const eventideStore = createEventideStore(join(dataDir, "eventide-state.json"));
 const murmurRoutePath = join(dataDir, "murmur-routes.enc.json");
 const cacheStatsPath = join(dataDir, "cache-stats.json");
 const modelRequestStore = createModelRequestStore(dataDir);
@@ -2081,7 +2083,7 @@ function historicalModelContent(value, toolCalls = []) {
   const cleaned = typeof content === "string"
     ? stripLegacyThoughtPrompt(content.replace(/^(?:<user_sent_at source="(?:client|server)">[\d.T:Z-]+<\/user_sent_at>\n)?<system_context\b[^>]*>[\s\S]*?<\/system_context>/i,
       prefix => prefix.replace(/<context_summary\s+source="system"\s*>[\s\S]*?<\/context_summary>\s*/gi, ""))
-      .replace(/<(dream_recall|native_alarm_tools|wake_scene_context)\b[^>]*>[\s\S]*?<\/\1>\s*/gi, "")
+      .replace(/<(ephemeral_state|dream_recall|native_alarm_tools|wake_scene_context)\b[^>]*>[\s\S]*?<\/\1>\s*/gi, "")
       .replace(/<available_feature name="(?:food_notebook|app_control|web_search|lubdub)">[\s\S]*?<\/available_feature>\s*/gi, "")
       .replace(/<instant_commands>[\s\S]*?<\/instant_commands>\s*/gi, "")
       .replace(/<keepsakes>你可以自主收藏[\s\S]*?<\/keepsakes>\s*/g, "")
@@ -2336,6 +2338,12 @@ async function callModel({ messages, harnessContext = null, maxOutputTokens, use
       mcpTools.push({ type: "function", function: { name: tool.name, description: tool.description, parameters: tool.inputSchema } });
     }
   }
+  if (mcpThreadId && !singleAttempt && eventideStore.enabled) {
+    for (const tool of eventideTools) {
+      mcpToolMap.set(tool.name,{tool,eventide:true,allowWrite:true,execute:args=>eventideStore.run(args.action,args,{threadId:mcpThreadId})});
+      mcpTools.push({type:"function",function:{name:tool.name,description:tool.description,parameters:tool.inputSchema}});
+    }
+  }
   if (mcpThreadId && !singleAttempt) {
     for (const tool of chibiTools) {
       mcpToolMap.set(tool.name, { tool, chibi: true, allowWrite: true, execute: args => {
@@ -2409,7 +2417,7 @@ async function callModel({ messages, harnessContext = null, maxOutputTokens, use
     }
   }
   const anthropicLocalTools = nativeAnthropic && mcpRound < 4
-    ? mcpTools.filter(({ function: tool }) => nativeKimiCache || customProvider?.apiFormat === "anthropic" || mcpToolMap.get(tool.name)?.server?.id === ENGAWA_SERVER_ID || mcpToolMap.get(tool.name)?.engawaPhoto || mcpToolMap.get(tool.name)?.chibi || mcpToolMap.get(tool.name)?.tool?.name === "surf_web_and_save" || mcpToolMap.get(tool.name)?.appControlTool || mcpToolMap.get(tool.name)?.lubdubTool || mcpToolMap.get(tool.name)?.friendCircleTool || mcpToolMap.get(tool.name)?.nativeAlarmTool)
+    ? mcpTools.filter(({ function: tool }) => nativeKimiCache || customProvider?.apiFormat === "anthropic" || mcpToolMap.get(tool.name)?.server?.id === ENGAWA_SERVER_ID || mcpToolMap.get(tool.name)?.engawaPhoto || mcpToolMap.get(tool.name)?.chibi || mcpToolMap.get(tool.name)?.eventide || mcpToolMap.get(tool.name)?.tool?.name === "surf_web_and_save" || mcpToolMap.get(tool.name)?.appControlTool || mcpToolMap.get(tool.name)?.lubdubTool || mcpToolMap.get(tool.name)?.friendCircleTool || mcpToolMap.get(tool.name)?.nativeAlarmTool)
       .map(({ function: tool }) => ({ name: tool.name, description: tool.description, input_schema: tool.parameters }))
     : [];
   if (isHarness) {
@@ -3575,12 +3583,19 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
     ? promptTemplate("speech-style-context-02", [speechModel])
     : promptText("speech-style-context-03");
   const bodySnapshot = pulseStore.current({ drives: pulseDrives(), sleeping: activity.mode === "sleeping" });
+  let eventideContext = "";
+  if (!callMode && !desktopCompanion && eventideStore.enabled) {
+    const lastUser = incomingUserMessage || [...activeHistory].reverse().find(message=>message.role === "user");
+    try {const state = await eventideStore.tick({threadId:thread.id,lastUserAt:lastUser?.sentAt||lastUser?.createdAt});eventideContext=state.card ? "\n"+state.card : "";}
+    catch {console.warn("[eventide] optional body state unavailable; original chat continues");}
+  }
+
   let capsuleDelivery = null;
   if (!callMode && !desktopCompanion && thread?.id === (proactiveSettings.threadId || "default")) {
     try { capsuleDelivery = await lubdubInbox.prepare(thread.id); }
     catch { console.warn("[lubdub-inbox] notification fetch unavailable; will retry next turn"); }
   }
-  const systemContext = promptTemplate("system-context-04", [timestamp, timestamp, allowSpeech, speechStyleContext, sentinelStatus, pulseContext(bodySnapshot), companionMessageTiming(thread, incomingUserMessage), retrieved ? `\n${retrieved}` : "", sentMailMemory ? `\n${sentMailMemory}` : "", emojiMoods.length ? `\n<available_emoji_moods>${emojiMoods.join("、")}</available_emoji_moods>` : ""]);
+  const systemContext = promptTemplate("system-context-04", [timestamp, timestamp, allowSpeech, speechStyleContext, sentinelStatus, pulseContext(bodySnapshot) + eventideContext, companionMessageTiming(thread, incomingUserMessage), retrieved ? `\n${retrieved}` : "", sentMailMemory ? `\n${sentMailMemory}` : "", emojiMoods.length ? `\n<available_emoji_moods>${emojiMoods.join("、")}</available_emoji_moods>` : ""]);
   const activeSentinelActions = proactive
     ? (Array.isArray(sentinelActions) ? sentinelActions.filter(action => action !== "phone") : ["message", "screen"].filter((action) => ensureProactive(thread).actions?.[action] === true))
     : [];
@@ -5384,6 +5399,10 @@ const server = createServer(async (req, res) => {
     if (url.pathname === "/v1/subscription/usage" && req.method === "GET") {
       if (!pushRequestAuthorized(req)) return send(res, 401, { error: "unauthorized" });
       return send(res, 200, await zenMuxSubscriptionUsage());
+    }
+    if (url.pathname === "/v1/eventide" && req.method === "GET") {
+      if (!pushRequestAuthorized(req)) return send(res,401,{error:"unauthorized"});
+      return send(res,200,await eventideStore.tick({threadId:"default"}));
     }
     if (url.pathname === "/v1/settings/context-compression") {
       if (req.method === "GET") return send(res, 200, compressionSettings.snapshot);

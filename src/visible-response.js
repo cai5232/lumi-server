@@ -1,7 +1,7 @@
 // Remove only Lumi control protocol. Protect literal code and HTML widgets;
 // private blocks are consumed as a whole even when they contain fenced code.
 const wrappers = 'response|final_response|assistant_response';
-const privateTags = 'thinking|think|analysis|reasoning|companion_thought|memory|user_remark|emotion_update|speech|emoji_mood|gallery_collection|diary_entry|diary_action|promise_alarm_decision|calendar_events|call_decision|call_user_text|html_title|sentinel_decision|lumi_tool_calls|recorded_tool_results|request_failures?';
+const privateTags = 'ephemeral_state|eventide_settlement|thinking|think|analysis|reasoning|companion_thought|memory|user_remark|emotion_update|speech|emoji_mood|gallery_collection|diary_entry|diary_action|promise_alarm_decision|calendar_events|call_decision|call_user_text|html_title|sentinel_decision|lumi_tool_calls|recorded_tool_results|request_failures?';
 const html = 'html|svg|script|style|pre|code';
 const tokens = new RegExp('```[\\s\\S]*?(?:```|$)|`[^`\\n]+`' +
   `|<(${privateTags})\\b[^>]*>[\\s\\S]*?(?:<\\/\\1\\s*>|$)` +

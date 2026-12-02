@@ -28,6 +28,7 @@ export function query({prompt,options}){return {close(){},async *[Symbol.asyncIt
  if(current.includes('PROTOCOL_WRAPPER_TEST'))text='<response>干净正文。\\n</response>';
  if(current.includes('SLEEP_NAG_BLOCK')){if(!options.hooks.Stop?.length)throw Error('MISSING_STOP_HOOK');text='早点睡，晚安。';}
  if(!summarizing&&current.includes('MEMORY_TEST')){const tools=options.mcpServers.lumi.tools;await tools.find(t=>t.name==='memory_search').handler({query:'共同回忆'});if(tools.some(t=>['memory_write','memory_update'].includes(t.name)))throw Error('MEMORY_WRITE_TOOL_MUST_BE_DISABLED');text+='<memory>合成记忆</memory>';}
+ if(!summarizing&&current.includes('EVENTIDE_TEST')){const tool=options.mcpServers.lumi.tools.find(t=>t.name==='eventide');const result=await tool.handler({action:'status'});const state=JSON.parse(result.content[0].text);if(!state.enabled)throw Error('EVENTIDE_DISABLED');await tool.handler({action:'settle',operation_id:'sdk-test-settle',settlement:{settlement_reason:'合成互动',settlement_result:'neutral',ejaculated:false,...Object.fromEntries(Object.keys(state.payload).map(k=>[k+'_delta',0]))}});}
  if(!summarizing&&current.includes('STUDIO_TEST')){const tools=options.mcpServers.lumi.tools;const read=await tools.find(t=>t.name==='lumi_chibi_read').handler({path:'templates/小狐狸1.chibi.json'});const document=JSON.parse(JSON.parse(read.content[0].text).content);const preview=await tools.find(t=>t.name==='lumi_chibi_render').handler({document,preview_only:true});if(!preview.content.some(c=>c.type==='image'))throw Error('missing visual preview');const draft=JSON.parse(preview.content[0].text);await tools.find(t=>t.name==='lumi_chibi_send').handler({draft_id:draft.draft_id,caption:'本地模拟画作'});}
  if((typeof options.systemPrompt==='string'?options.systemPrompt:options.systemPrompt.prompt).includes('当前任务：由你整理'))text='<context_summary>【情感与关系】我与言言记得合成约定，原话“下次一起看星星”。未完成：继续聊天。</context_summary>';
  yield {type:'stream_event',event:{type:'message_start',message:{id:'m',usage:{input_tokens:current.includes('SDK_TRANSCRIPT_FULL')?900000:100,cache_read_input_tokens:200}}}};
@@ -60,7 +61,7 @@ const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
     assert.equal(cadenceResponse.status,200);
     const cadence=await cadenceResponse.json();assert.equal(cadence.intervalMin,18);assert.equal(cadence.intervalMax,18);
     const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jhT8AAAAASUVORK5CYII=';
-    const first=await chat('MEMORY_TEST STUDIO_TEST',{images:[image],stream:true});
+    const first=await chat('MEMORY_TEST STUDIO_TEST EVENTIDE_TEST',{images:[image],stream:true});
     assert.equal(first.status,200,await first.clone().text());
     const stream=await first.text();assert.match(stream, /"type":"text"/);assert.match(stream,/"type":"complete"/);assert.ok(!stream.includes('<memory>'));
     assert.equal((await readFile(writes,'utf8')).trim().split('\n').length,1,'retrieval never writes; only the hidden memory tag adds one memory');
@@ -76,6 +77,11 @@ const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
     assert.equal(firstArchive.find(m=>m.role==='user').captionProvided,true);
     assert.ok(firstCalls[0].registered.includes('lumi_chibi_render'), 'drawing tool is exposed through the existing SDK business bridge');
     assert.ok(firstCalls[0].registered.includes('lumi_chibi_read'));
+    assert.ok(firstCalls[0].registered.includes('eventide'));
+    assert.match(JSON.stringify(firstCalls[0].input),/ephemeral_state/);
+    assert.equal(firstCalls.length,1,'Eventide uses no auxiliary model request');
+    assert.ok(JSON.parse(await readFile(join(dir,'eventide-state.json'),'utf8')).state);
+    assert.equal((await fetch(base+'/v1/eventide')).status,401);
     assert.ok(firstCalls[0].registered.includes('memory_search'));
     assert.ok(!firstCalls[0].registered.includes('memory_write') && !firstCalls[0].registered.includes('memory_update'));
     const originalPersona = await (await fetch(base+'/v1/settings/system-prompt',{headers})).json();
