@@ -19,11 +19,13 @@ export const createSdkMcpServer=options=>options;
 export function query({prompt,options}){return {close(){},async *[Symbol.asyncIterator](){
  const input=[];for await(const m of prompt)input.push(m);
  const session=options.resume||randomUUID();const blocks=input[0].message.content;const current=blocks.filter(b=>b.type==='text').at(-1)?.text||'';
- await appendFile(${JSON.stringify(capture)},JSON.stringify({resume:options.resume||null,session,system:typeof options.systemPrompt==='string'?options.systemPrompt:options.systemPrompt.prompt,input,tools:options.tools,registered:options.mcpServers.lumi.tools.map(t=>t.name),effort:options.effort,outputLimit:options.env.CLAUDE_CODE_MAX_OUTPUT_TOKENS})+'\\n');
+ await appendFile(${JSON.stringify(capture)},JSON.stringify({resume:options.resume||null,session,system:typeof options.systemPrompt==='string'?options.systemPrompt:options.systemPrompt.prompt,input,tools:options.tools,registered:options.mcpServers.lumi.tools.map(t=>t.name),model:options.model,effort:options.effort,outputLimit:options.env.CLAUDE_CODE_MAX_OUTPUT_TOKENS})+'\\n');
  yield {type:'system',subtype:'init',apiKeySource:'ANTHROPIC_API_KEY',session_id:session};
  if(current.split('<request_failures')[0].includes('FAIL_HARNESS'))throw new Error('SYNTHETIC_KIMI_FAILURE');
  const summarizing=(typeof options.systemPrompt==='string'?options.systemPrompt:options.systemPrompt.prompt).includes('当前任务：由你整理');
+ if(current.includes('SDK_SWITCH_WHILE_BUSY'))await new Promise(r=>setTimeout(r,600));
  let text='测试回复';
+ if(current.includes('PROTOCOL_WRAPPER_TEST'))text='<response>干净正文。\\n</response>';
  if(current.includes('SLEEP_NAG_BLOCK')){if(!options.hooks.Stop?.length)throw Error('MISSING_STOP_HOOK');text='早点睡，晚安。';}
  if(!summarizing&&current.includes('MEMORY_TEST')){const tools=options.mcpServers.lumi.tools;await tools.find(t=>t.name==='memory_search').handler({query:'共同回忆'});if(tools.some(t=>['memory_write','memory_update'].includes(t.name)))throw Error('MEMORY_WRITE_TOOL_MUST_BE_DISABLED');text+='<memory>合成记忆</memory>';}
  if(!summarizing&&current.includes('STUDIO_TEST')){const tools=options.mcpServers.lumi.tools;const read=await tools.find(t=>t.name==='lumi_chibi_read').handler({path:'templates/小狐狸1.chibi.json'});const document=JSON.parse(JSON.parse(read.content[0].text).content);const preview=await tools.find(t=>t.name==='lumi_chibi_render').handler({document,preview_only:true});if(!preview.content.some(c=>c.type==='image'))throw Error('missing visual preview');const draft=JSON.parse(preview.content[0].text);await tools.find(t=>t.name==='lumi_chibi_send').handler({draft_id:draft.draft_id,caption:'本地模拟画作'});}
@@ -274,6 +276,18 @@ const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
     assert.ok(!fewCall.system.includes('当前任务：由你整理'));assert.equal(fewCall.resume,null);
     const fewTexts=fewCall.input[0].message.content.filter(b=>b.type==='text').map(b=>b.text);
     for(const original of few)assert.ok(fewTexts.some(text=>text.includes(original.content)),original.id);
+    console.log('harness-test-phase: switch-sdk-model-while-busy');
+    const countBeforeBusy=(await calls()).length;
+    const busyChat=chat('SDK_SWITCH_WHILE_BUSY');
+    for(let i=0;i<100&&(await calls()).length===countBeforeBusy;i++)await new Promise(r=>setTimeout(r,10));
+    const busyCall=(await calls()).at(-1);
+    const nextModel=await fetch(base+'/v1/chats/default/runtime',{method:'PUT',headers,body:JSON.stringify({runtime:'kimi-harness',sdkModel:'k3'})});
+    assert.equal(nextModel.status,200,await nextModel.clone().text());assert.equal((await nextModel.json()).harness.model,'k3');
+    assert.equal((await fetch(base+'/v1/chats/default/runtime',{method:'PUT',headers,body:JSON.stringify({runtime:'api'})})).status,409,'provider changes still wait for the in-flight generation');
+    assert.equal((await busyChat).status,200);
+    const switchedReply=await chat('PROTOCOL_WRAPPER_TEST');assert.equal(switchedReply.status,200,await switchedReply.clone().text());
+    const shown=await switchedReply.json();assert.equal(shown.assistantMessage.content,'干净正文。');
+    const switchedCall=(await calls()).at(-1);assert.equal(switchedCall.model,'k3');assert.equal(switchedCall.resume,busyCall.session,'next model uses the existing session');
     const changed=await fetch(base+'/v1/chats/default/runtime',{method:'PUT',headers,body:JSON.stringify({runtime:'api'})});assert.equal(changed.status,200);
     assert.equal((await changed.json()).runtime,'api');
   } finally {await stop();await rm(dir,{recursive:true,force:true});}

@@ -1,3 +1,4 @@
+import { visibleResponse } from './visible-response.js';
 import { readFile, writeFile, rename, stat } from 'node:fs/promises';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { randomUUID } from 'node:crypto';
@@ -9,6 +10,7 @@ export function extractThinkingText(value) {
 export function publicChatMessage(value) {
   const { modelContent, modelImageIDs, requestId, requestFingerprint, sleepReceiptID, widgetContext, widgetContextAccepted, sentAt, ...message } = value;
   if (message.role === "user" && message.contentType === "widget_submission") message.content = "";
+  if (message.role === "assistant") message.content = visibleResponse(message.content);
   if (message.role === "assistant" && !Object.hasOwn(message, "thinking") && modelContent) message.thinking = extractThinkingText(modelContent);
   return message;
 }
@@ -33,7 +35,7 @@ if (!isMainThread && workerData?.kind === 'lumi-history-index') {
   try {
     const sourceRevision = await revision(workerData.source);
     const threads = project(JSON.parse(await readFile(workerData.source, 'utf8')));
-    const result = { version: 1, sourceRevision, threads };
+    const result = { version: 2, sourceRevision, threads };
     if (await revision(workerData.source) !== sourceRevision) parentPort.postMessage(null);
     else { await atomicWrite(workerData.index, JSON.stringify(result)); parentPort.postMessage(result); }
   } catch (error) { parentPort.postMessage({ error: error.message }); }
@@ -51,7 +53,7 @@ export function createChatHistoryReader(source) {
     pending = (async () => {
       try {
         const saved = JSON.parse(await readFile(index, 'utf8'));
-        if (saved.version === 1 && saved.sourceRevision === current) { cached = saved; return; }
+        if (saved.version === 2 && saved.sourceRevision === current) { cached = saved; return; }
       } catch (error) { if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error; }
       const result = await new Promise((resolve, reject) => {
         const worker = new Worker(new URL(import.meta.url), { execArgv: [], workerData: { kind: 'lumi-history-index', source, index } });
@@ -67,7 +69,7 @@ export function createChatHistoryReader(source) {
   const prepare = threads => JSON.stringify(project(threads));
   async function publishSnapshot(snapshot) {
     const sourceRevision = await revision(source);
-    const raw = `{"version":1,"sourceRevision":${JSON.stringify(sourceRevision)},"threads":${snapshot}}`;
+    const raw = `{"version":2,"sourceRevision":${JSON.stringify(sourceRevision)},"threads":${snapshot}}`;
     await atomicWrite(index, raw);
     cached = JSON.parse(raw); // Never share mutable business objects with this read model.
   }

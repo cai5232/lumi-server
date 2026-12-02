@@ -1,3 +1,4 @@
+import { visibleResponse } from './visible-response.js';
 import { prepareCleanCompaction, cleanSummaryMessages, failureContextResetAt, createManualCompactionJobs } from './manual-context-compaction.js';
 import { createChatHistoryReader, publicChatMessage, extractThinkingText } from './chat-history-reader.js';
 import { createNotificationIdentity } from './notification-identity.js';
@@ -3859,7 +3860,7 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
   const visibleRaw = stripPrivateReasoning(cleanedRaw);
   const thinking = thought.text || harnessTurn?.modelThinking || ((callMode || desktopCompanion) ? extractThinkingText(raw) : null);
   let content = stripInternalContextMarkup(visibleRaw.replace(/<memory>[\s\S]*?<\/memory>/gi, "").replace(/<user_remark>[\s\S]*?<\/user_remark>/gi, "").replace(/<emotion_update\b[^>]*>[\s\S]*?<\/emotion_update>/gi, "").replace(/<speech>[\s\S]*?<\/speech>/gi, "").replace(/<emoji_mood>[\s\S]*?<\/emoji_mood>/gi, "").replace(/<gallery_collection>[\s\S]*?<\/gallery_collection>/gi, "").replace(/<diary_entry>[\s\S]*?<\/diary_entry>/gi, "").replace(/<diary_action>[\s\S]*?<\/diary_action>/gi, "").replace(/<promise_alarm_decision>[\s\S]*?<\/promise_alarm_decision>/gi, "").replace(/<calendar_events>[\s\S]*?<\/calendar_events>/gi, "").replace(/<call_decision>[\s\S]*?<\/call_decision>/gi, "").replace(/<call_user_text>[\s\S]*?<\/call_user_text>/gi, "").replace(/<html_title>[\s\S]*?<\/html_title>/gi, ""));
-  content = stripOptionMarkers(content);
+  content = visibleResponse(stripOptionMarkers(content));
   // Capture delivery intent before HTML/photo extraction can hide the token.
   const silentWake = proactive && (content.includes(SILENT_WAKE_TOKEN) || sentinelDecision?.action === "none");
   const filterWakeFinding = proactive ? wakeFindingFilter(relevantMessages, toolCalls) : null;
@@ -6371,8 +6372,11 @@ const server = createServer(async (req, res) => {
       if (!pushRequestAuthorized(req)) return send(res, 401, { error: "unauthorized" });
       const id = decodeURIComponent(runtimeMatch[1]);
       if (req.method === "PUT") {
-        if (activeChatThreads.has(id) || harnessPending.has(id)) return send(res, 409, { error: "chat_busy" });
         const input = await body(req);
+        const currentRuntime = await harnessRoutes.selection(id);
+        // An in-flight generation already owns its model. Saving the same
+        // runtime's next-turn model must not be blocked by chat or wake activity.
+        if ((activeChatThreads.has(id) || harnessPending.has(id)) && input.runtime !== currentRuntime) return send(res, 409, { error: "当前正在生成，请完成后切换聊天线路；同一 SDK 线路的模型可直接选择，下轮生效。" });
         if (!["api", "kimi-harness", "kimi-acp"].includes(input.runtime)) return send(res, 400, { error: "invalid_chat_runtime" });
         if (input.runtime === "kimi-acp" && (await kimiAcpAuth.status()).state !== "authorized") return send(res,409,{error:"请先完成 Kimi 账号登录"});
         await harnessRoutes.save(id, input.runtime, input.sdkModel);
