@@ -14,3 +14,12 @@ test('response wrappers and dangling protocol endings never become visible bubbl
 test('literal code, real widgets and normal comparisons retain their content',()=>{
  for(const s of ['```xml\n<response>示例</response>\n```','说明：`</response>` 是结束标签。','<html><body><h1>真实卡片</h1><p>正文</p></body></html>','1 < 2 && 3 > 1'])assert.equal(visibleResponse(s),s);
 });
+
+test('private blocks containing code stay private, while HTML code literals remain exact',()=>{
+ assert.equal(visibleResponse('<thinking>私有\n```js\nconst secret = 1;\n```\n</thinking>正文。'),'正文。');
+ assert.equal(visibleResponse('<memory>```xml\n<response>私有</response>\n```</memory>正文。'),'正文。');
+ const page='<html><body><code>&lt;/response&gt;</code><script>const closing = "</response>";</script></body></html>';
+ assert.equal(visibleResponse(page),page);
+ assert.equal(visibleResponse('<response>'+page+'</response>'),page);
+ assert.equal(visibleResponse('<memory>'+page+'</memory>正文。'),'正文。');
+});
