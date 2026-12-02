@@ -1,4 +1,6 @@
 import { DAVClient } from 'tsdav';
+import { Agent } from 'undici';
+import { createIcloudConnector } from './icloud-calendar-transport.js';
 import debug from 'debug';
 // tsdav debug output may include account paths or upstream data. Preserve all other debug namespaces.
 debug.enable([debug.namespaces,'-tsdav:*'].filter(Boolean).join(','));
@@ -35,7 +37,7 @@ export function icloudCalendarConfig(env = process.env) {
 export function createIcloudCalendar({dataDir,config=icloudCalendarConfig(),fetchImpl=fetch,allowTestOrigin=false}={}) {
  const path=join(dataDir,'icloud-calendar','state.json'),logPath=join(dataDir,'icloud-calendar','operations.jsonl');
  const account=hash(config.username.toLowerCase()+'\n'+config.serverUrl), auth='Basic '+Buffer.from(config.username+':'+config.password).toString('base64');
- let queue=Promise.resolve(),state,stopped=false,active,transportFailure;
+ let queue=Promise.resolve(),state,stopped=false,active,transportFailure,dispatcher;
  const serial = fn => {const job=queue.catch(()=>{}).then(fn);queue=job.catch(()=>{});return job;};
  const configured=Boolean(config.username&&config.password);
  const available=()=>config.enabled&&configured&&!config.error&&!stopped;
@@ -74,7 +76,10 @@ export function createIcloudCalendar({dataDir,config=icloudCalendarConfig(),fetc
   for(let redirects=0;redirects<6;redirects++) {
    let response;
    for(let attempt=0;attempt<2;attempt++) {
-    try {response=await fetchImpl(url,{...options,redirect:'manual',signal});break;}
+    try {
+     if(fetchImpl===fetch)dispatcher??=new Agent({connections:1,connect:createIcloudConnector(),keepAliveTimeout:60000,keepAliveMaxTimeout:60000});
+     response=await fetchImpl(url,{...options,redirect:'manual',signal,...(dispatcher?{dispatcher}:{})});break;
+    }
     catch(e) {
      const transient=['UND_ERR_CONNECT_TIMEOUT','ECONNRESET','ETIMEDOUT','EAI_AGAIN'].includes(e?.cause?.code||e?.code);
      // Retry only read-only DAV requests, within the original request deadline.
@@ -237,5 +242,5 @@ export function createIcloudCalendar({dataDir,config=icloudCalendarConfig(),fetc
    :null;
   return result?{jsonrpc:'2.0',id:input.id,result}:{jsonrpc:'2.0',id:input.id??null,error:{code:-32601,message:'Method not found'}};
  }
- return {execute,status,setEnabled,testConnection,mcp,tools:icloudCalendarTools};
+ return {execute,status,setEnabled,testConnection,mcp,tools:icloudCalendarTools,close:async()=>{active?.abort();await dispatcher?.close();dispatcher=null;}};
 }

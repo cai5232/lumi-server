@@ -1,6 +1,6 @@
 # iCloud Calendar MCP
 
-独立后端 CalDAV 模块，使用 tsdav 2.5.2、ical.js 2.2.1，入口固定为 https://caldav.icloud.com。iCloud 是日程的唯一权威数据源：查询直接读取 iCloud 最新内容，写入由后端完成，Apple 日历客户端联网后自行同步。不依赖 iOS 前端、EventKit、推送或手机在线，不增加模型请求或额外轮询任务。
+独立后端 CalDAV 模块，使用 tsdav 2.5.2、ical.js 2.2.1、undici 7.30.3，入口固定为 https://caldav.icloud.com。iCloud 是日程的唯一权威数据源：查询直接读取 iCloud 最新内容，写入由后端完成，Apple 日历客户端联网后自行同步。不依赖 iOS 前端、EventKit、推送或手机在线，不增加模型请求或额外轮询任务。
 
 ## 环境变量
 
@@ -67,6 +67,6 @@ curl -X POST "$LUMI_PUBLIC_BASE_URL/v1/icloud-calendar/test" \
 5. 退出 Lumi 或关闭手机，再让后端自主活动创建另一条测试留言；手机恢复联网后打开系统日历，确认出现。后台只有在模型选择调用日历工具时创建日程，不强制每轮创建。
 6. 只用这些专门的测试日程验证修改/提醒/删除，不触碰已有真实日程。
 
-兼容 Apple well-known GET 探测返回 400 后回退到根 CalDAV，以及中国大陆 iCloud 分片域名。
+兼容 Apple well-known GET 探测返回 400 后回退到根 CalDAV，以及中国大陆 iCloud 分片域名。日历专用连接池不修改全局 HTTP 客户端；中国区连接在官方 DNS 返回的最多 8 个地址上错开尝试 TLS 握手，只将验证证书及主机名成功的连接交给 CalDAV 发送请求，及时销毁其他连接，不固定 IP、不跳过 TLS 校验。只读请求可在原超时预算内重试一次临时连接失败，写入仍通过操作回执恢复。
 
 本次自动测试使用内存 CalDAV 服务和真实 tsdav 协议客户端，覆盖模拟认证、发现、增删改查、中文、多行、Emoji、全天/跨天、UTC/上海时区、提醒、幂等、重启、响应丢失、并发 ETag 冲突、权限、恶意重定向、脱敏、开关、独立 MCP 和 SDK 自主唤醒。没有真实 Apple 凭据时，不宣称真实 iCloud 认证或手机同步已经验证。
