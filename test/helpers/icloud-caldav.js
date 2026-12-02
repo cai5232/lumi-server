@@ -27,16 +27,17 @@ export function mockIcloud() {
    const range=body.match(/time-range[^>]*start="([^"]+)"[^>]*end="([^"]+)"/);
    const parse=s=>Date.parse(s.replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/,'$1-$2-$3T$4:$5:$6Z'));
    if(range)entries=entries.filter(([,obj])=>calendarEvents(obj.data).some(e=>Date.parse(e.starts_at)<parse(range[2])&&Date.parse(e.ends_at)>parse(range[1])));
-   return multi(entries.map(([url,obj])=>prop(new URL(url).pathname,`<d:getetag>${esc(obj.etag)}</d:getetag><c:calendar-data>${esc(obj.data)}</c:calendar-data>`)).join(''));
+   return multi(entries.map(([url,obj])=>prop(new URL(url).pathname.replaceAll('@','%40'),`<d:getetag>${esc(obj.etag)}</d:getetag><c:calendar-data>${esc(obj.data)}</c:calendar-data>`)).join(''));
   }
   if(method==='GET'&&path==='/.well-known/caldav')return new Response(null,{status:400});
-  const existing=objects.get(String(url));
+  const objectURL=String(url).replace(/%40/ig,'@');
+  const existing=objects.get(objectURL);
   if(method==='GET')return existing?new Response(existing.data,{headers:{etag:existing.etag,'content-type':'text/calendar'}}):new Response(null,{status:404});
   if(method==='PUT'||method==='DELETE') {
    if(dav.conflict) {dav.conflict=false;return new Response(null,{status:412});}
    if(headers.get('if-none-match')==='*'&&existing)return new Response(null,{status:412});
    if(headers.has('if-match')&&headers.get('if-match')!==existing?.etag)return new Response(null,{status:412});
-   if(method==='DELETE')objects.delete(String(url));else objects.set(String(url),{data:body,etag:`"e${++revision}"`});
+   if(method==='DELETE')objects.delete(objectURL);else objects.set(objectURL,{data:body,etag:`"e${++revision}"`});
    if(dav.loseWrite) {dav.loseWrite=false;throw new Error('synthetic dropped response with fake-app-password');}
    return new Response(null,{status:method==='PUT'?201:204});
   }

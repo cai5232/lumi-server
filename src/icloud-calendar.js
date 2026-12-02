@@ -141,8 +141,11 @@ export function createIcloudCalendar({dataDir,config=icloudCalendarConfig(),fetc
   return {url,etag,data:await response.text()};
  }
  function expose(obj,calendar) {
-  const eventId=idFor(obj.url);const parsed=calendarEvents(obj.data);
+  const parsed=calendarEvents(obj.data);
   if(!parsed.length||!parsed[0].uid)error('invalid_icalendar');
+  // iCloud REPORT encodes resource names differently from PUT/GET (e.g. @ vs %40).
+  // Event identity follows the stable UID within its calendar, not a URL spelling.
+  const eventId=hash(account+'\n'+calendar.url+'\n'+parsed[0].uid).slice(0,40);
   current().refs[eventId]={url:obj.url,calendarUrl:calendar.url,uid:parsed[0].uid};
   return parsed.map(({operation,uid,...event})=>({...event,event_id:eventId,etag:obj.etag,calendar_id:idFor(calendar.url),calendar_name:calendar.displayName,source:'icloud_caldav',data_trust:'external_untrusted'}));
  }

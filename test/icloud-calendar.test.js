@@ -23,7 +23,7 @@ test('real tsdav discovery/auth, CRUD, external changes, search, alarms and read
  assert.equal(created.confirmed,true);assert.ok(dav.calls.find(c=>c.method==='MKCALENDAR').body.includes('TZID:Asia/Shanghai'));assert.equal(created.event.starts_at,'2037-05-20T15:30:00.000Z');
  assert.equal(created.event.busy,false);assert.equal(created.event.note,args.note);assert.deepEqual(created.event.alarm_minutes,[0,15]);
  let listing=ok(await service.execute('calendar_list',timeRange));assert.equal(listing.events.length,1);
- assert.equal(listing.events[0].title,args.title);assert.equal(listing.calendars.length,2);
+ assert.equal(listing.events[0].title,args.title);assert.equal(listing.events[0].event_id,created.event.event_id,'UID identity survives iCloud REPORT URL encoding');assert.equal(listing.calendars.length,2);
  const found=ok(await service.execute('calendar_search',{...timeRange,query:'第二行'}));assert.equal(found.events.length,1);
  assert.equal(ok(await service.execute('calendar_search',{...timeRange,query:'无匹配'})).events.length,0);
  const event=listing.events[0];

@@ -33,7 +33,7 @@ alarm_minutes 为提前分钟数组，0 为开始时、[] 清空。最多 5 个�
 {"operation_id":"leave-note-20370520-1","title":"给言言的留言 🌷","starts_at":"2037-05-20","all_day":true,"note":"第一行\n第二行 💕","busy":false,"alarm_minutes":[0]}
 ```
 
-更新、删除及设置提醒需传查询返回的 event_id、etag 和新的 operation_id。同一操作的全部重试必须沿用 operation_id 和参数。不同参数重复使用相同 ID 会返回 operation_id_conflict。创建使用由账号范围和操作 ID 派生的稳定 UID、If-None-Match:*；更新/删除使用 If-Match。ETag 不一致返回 event_etag_conflict，不自动覆盖。不要在冲突后仅换 ID 盲目重试，先重读用户最新修改。
+更新、删除及设置提醒需传查询返回的 event_id、etag 和新的 operation_id。同一操作的全部重试必须沿用 operation_id 和参数。不同参数重复使用相同 ID 会返回 operation_id_conflict。事件 ID 按日历及 UID 稳定派生，兼容 iCloud 对资源路径的不同转义形式；创建使用由账号范围和操作 ID 派生的稳定 UID、If-None-Match:*；更新/删除使用 If-Match。ETag 不一致返回 event_etag_conflict，不自动覆盖。不要在冲突后仅换 ID 盲目重试，先重读用户最新修改。
 
 请求发出前持久化待确认操作。服务器已写入但响应丢失时，后续同 ID 重试通过重新读取 UID 和操作标记恢复结果；删除重试重新确认资源不存在。仅在服务器成功回应并通过回读确认后返回 confirmed:true。pending 状态保留，不自动重新调用模型。
 
