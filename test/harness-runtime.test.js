@@ -33,6 +33,39 @@ async function fixture() {
 }
 const turn = (overrides = {}) => ({ threadId:'one', persona:'人格', historyHash:historyFingerprint([]), messages:[{role:'system',content:'人格'},{role:'user',content:'新消息'}], ...overrides });
 
+for (const rewrite of [false,true]) test(`sleep guard ignores private thoughts across ${rewrite?'one same-session rewrite':'tool continuation'} without extra SDK requests`,async()=>{
+  const {root,config}=await fixture(),calls=[];
+  const segments=rewrite
+    ? ['[[思考：先回复。]]晚安。','[[思考：正文不再说晚安。]]继续陪你聊。']
+    : ['[[思考：不能催她睡，不能说晚安。]]','[[思考：日历看好了。]]看到了你加的提醒。'];
+  const sdk={tool:(...args)=>args,createSdkMcpServer:options=>options,query(args){
+    calls.push(args);
+    return {close(){},async *[Symbol.asyncIterator](){
+      for await(const _ of args.prompt){}
+      yield {type:'system',subtype:'init',apiKeySource:'ANTHROPIC_API_KEY',session_id:'guard-session'};
+      for(const [index,text] of segments.entries()){
+        yield {type:'stream_event',event:{type:'message_start',message:{id:'m'+index,usage:{input_tokens:10,cache_read_input_tokens:100}}}};
+        yield {type:'assistant',message:{id:'m'+index,content:[{type:'text',text}]}};
+        if(rewrite||index===1){
+          const stop=await args.options.hooks.Stop[0].hooks[0]({last_assistant_message:text,stop_hook_active:index===1&&rewrite});
+          assert.equal(stop.decision,index===0&&rewrite?'block':undefined);
+        }
+      }
+      yield {type:'result',subtype:'success',is_error:false,result:segments[1],usage:{input_tokens:20,cache_read_input_tokens:200,output_tokens:20}};
+    }};
+  }};
+  try{
+    const result=await createHarnessRuntime(config,{loadSDK:async()=>sdk}).run(turn({noSleepNag:{userText:'继续聊'}}));
+    assert.equal(calls.length,1,'no new query, provider fallback or regeneration request');
+    assert.equal(result.diagnostic.noSleepNag.rewrites,rewrite?1:0);
+    assert.equal(result.diagnostic.noSleepNag.deliveryBlocked,undefined);
+    assert.equal(result.diagnostic.sessionId,'guard-session');
+    assert.equal(result.diagnostic.calls,2,'two provider turns stay aggregated in usage');
+    assert.match(result.content,rewrite?/继续陪你聊/:/看到了你加的提醒/);
+    if(rewrite)assert.ok(!result.content.includes('先回复。'),'the rejected draft is not delivered');
+  }finally{await rm(root,{recursive:true,force:true});}
+});
+
 test('persists disk session; resumes on exact application checkpoint; continues through edits, switches, summary or persona changes', async () => {
   const { root, config } = await fixture(), calls = [];
   const loadSDK = async () => fakeSDK(calls);

@@ -50,3 +50,32 @@ test('explicit sleep permission is per run and cannot bleed into autonomous wake
   assert.equal((await wake.stop({last_assistant_message:'晚安。'})).decision,'block');
   assert.throws(()=>assertNoSleepNag('晚安。','继续聊'),/禁催睡/);
 });
+
+test('private bracketed thoughts and provider reasoning do not block clean visible text',async()=>{
+  const guard=createSleepNagGuard({userText:'继续聊'});
+  for(const content of [
+    '[[思考：不能催她睡，不能说晚安。]]收到你的吻，mua。',
+    '[[思考：去查日历，别说晚安。]][[思考：查到了，不催睡。]]刚看到了你的提醒。',
+    '<analysis>不能说晚安、早点睡。</analysis><reasoning>go to bed 是不该说的话</reasoning>继续陪你聊。',
+    '<think>晚安</think>我在。',
+    '[[思考：晚安，未闭合的私有思考'
+  ]) {
+    assert.deepEqual(sleepNagViolations(content),[]);
+    assert.deepEqual(await guard.stop({last_assistant_message:content}),{});
+    assert.doesNotThrow(()=>guard.validate(content));
+  }
+  assert.throws(()=>guard.validate('[[思考：不能催睡。]]早点睡，晚安。'),{code:'sleep_nag_blocked'});
+  assert.ok(sleepNagViolations('只是引用一句：“早点睡”。').length,'visible strict rules remain');
+});
+
+test('one rewrite may retain private self-check words while delivering clean body text',async()=>{
+  const guard=createSleepNagGuard({userText:'什么情况'});
+  const rejected='[[思考：回复她。]]你的晚安吻我收到了。';
+  const rewritten='[[思考：重写，正文不用晚安这个词。]]吻收到了，mua。';
+  assert.equal((await guard.stop({last_assistant_message:rejected})).decision,'block');
+  assert.deepEqual(await guard.stop({last_assistant_message:rewritten,stop_hook_active:true}),{});
+  assert.equal(guard.wasRejected(rejected),true);
+  assert.equal(guard.wasRejected(rewritten),false);
+  assert.doesNotThrow(()=>guard.validate(rewritten));
+  assert.equal(guard.rewrites,1);
+});

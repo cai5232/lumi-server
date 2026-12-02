@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import { readCompanionThought } from './companion-thought.js';
 // Adapted from no-sleep-nag-hook.pdf v1.0 (MIT), supplied by the user.
 // SDK callbacks replace its Python CLI/transcript parser. Never infer consent
 // from injected prompts, memories, tool results, or a previous user turn.
@@ -32,8 +33,9 @@ const overrides = [
 ];
 
 export function sleepNagVisibleText(content) {
-  return String(content || '')
-    .replace(/<(thinking|memory|context_summary|user_remark|emotion_update|emoji_mood|gallery_collection|diary_entry|diary_action|promise_alarm_decision|calendar_events|call_decision|call_user_text|time_capsule_inbox|sentinel_decision|lumi_tool_calls)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/giu, '')
+  // Match delivery: companion thoughts and provider reasoning are private.
+  return readCompanionThought(content).content
+    .replace(/<(thinking|think|analysis|reasoning|memory|context_summary|user_remark|emotion_update|emoji_mood|gallery_collection|diary_entry|diary_action|promise_alarm_decision|calendar_events|call_decision|call_user_text|time_capsule_inbox|sentinel_decision|lumi_tool_calls)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/giu, '')
     .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/giu, '')
     .replace(/<[^>]*>/gu, '')
     .replace(/&#(x[0-9a-f]+|[0-9]+);?/giu, (_all, value) => {
