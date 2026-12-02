@@ -1,3 +1,4 @@
+import { createIcloudCalendar, icloudCalendarTools } from './icloud-calendar.js';
 import { createEventideStore, eventideTools } from './eventide.js';
 import { visibleResponse } from './visible-response.js';
 import { prepareCleanCompaction, cleanSummaryMessages, failureContextResetAt, createManualCompactionJobs } from './manual-context-compaction.js';
@@ -164,6 +165,7 @@ const manualCompactionJobs = createManualCompactionJobs(join(dataDir, "manual-co
 const emotionStatePath = join(dataDir, "emotion-state.json");
 const pulseStore = createPulseStore(join(dataDir, "pulse-state.json"));
 const eventideStore = createEventideStore(join(dataDir, "eventide-state.json"));
+const icloudCalendar = createIcloudCalendar({ dataDir });
 const murmurRoutePath = join(dataDir, "murmur-routes.enc.json");
 const cacheStatsPath = join(dataDir, "cache-stats.json");
 const modelRequestStore = createModelRequestStore(dataDir);
@@ -2403,6 +2405,13 @@ async function callModel({ messages, harnessContext = null, maxOutputTokens, use
       mcpTools.push({ type: "function", function: { name, description: `共享日历：${tool.description}`, parameters: tool.inputSchema } });
     }
   }
+  if (mcpThreadId && !singleAttempt && (await icloudCalendar.status()).enabled) {
+    for (const tool of icloudCalendarTools) {
+      mcpToolMap.set(tool.name, { tool, icloudCalendar: true, allowWrite: true,
+        execute: args => icloudCalendar.execute(tool.name, args) });
+      mcpTools.push({ type: "function", function: { name: tool.name, description: tool.description, parameters: tool.inputSchema } });
+    }
+  }
   if (nativeAlarmTurn && !singleAttempt && mailSettings.nativeAlarmEnabled !== false) {
     const device = await nativeAlarmDeviceForModel();
     if (device?.allowAI && (!proactive || device.allowAutonomous)) {
@@ -2417,7 +2426,7 @@ async function callModel({ messages, harnessContext = null, maxOutputTokens, use
     }
   }
   const anthropicLocalTools = nativeAnthropic && mcpRound < 4
-    ? mcpTools.filter(({ function: tool }) => nativeKimiCache || customProvider?.apiFormat === "anthropic" || mcpToolMap.get(tool.name)?.server?.id === ENGAWA_SERVER_ID || mcpToolMap.get(tool.name)?.engawaPhoto || mcpToolMap.get(tool.name)?.chibi || mcpToolMap.get(tool.name)?.eventide || mcpToolMap.get(tool.name)?.tool?.name === "surf_web_and_save" || mcpToolMap.get(tool.name)?.appControlTool || mcpToolMap.get(tool.name)?.lubdubTool || mcpToolMap.get(tool.name)?.friendCircleTool || mcpToolMap.get(tool.name)?.nativeAlarmTool)
+    ? mcpTools.filter(({ function: tool }) => nativeKimiCache || customProvider?.apiFormat === "anthropic" || mcpToolMap.get(tool.name)?.server?.id === ENGAWA_SERVER_ID || mcpToolMap.get(tool.name)?.engawaPhoto || mcpToolMap.get(tool.name)?.chibi || mcpToolMap.get(tool.name)?.eventide || mcpToolMap.get(tool.name)?.icloudCalendar || mcpToolMap.get(tool.name)?.tool?.name === "surf_web_and_save" || mcpToolMap.get(tool.name)?.appControlTool || mcpToolMap.get(tool.name)?.lubdubTool || mcpToolMap.get(tool.name)?.friendCircleTool || mcpToolMap.get(tool.name)?.nativeAlarmTool)
       .map(({ function: tool }) => ({ name: tool.name, description: tool.description, input_schema: tool.parameters }))
     : [];
   if (isHarness) {
@@ -4993,6 +5002,25 @@ const server = createServer(async (req, res) => {
       if (callRequested) startIncomingCallRing(id, invite);
       else await sendProactivePush(id, text);
       return send(res, 200, { ok: true, callRequested });
+    }
+    if (url.pathname.startsWith("/v1/icloud-calendar/")) {
+      if (!pushRequestAuthorized(req)) return send(res, 401, { error: "unauthorized" });
+      if (url.pathname === "/v1/icloud-calendar/connection") {
+        if (req.method === "GET") return send(res, 200, await icloudCalendar.status());
+        if (req.method === "DELETE") return send(res, 200, await icloudCalendar.setEnabled(false));
+        if (req.method === "PUT") {
+          const input = await body(req);
+          if (typeof input.enabled !== "boolean" || Object.keys(input).some(key => key !== "enabled")) return send(res, 400, { error: "only_enabled_is_accepted" });
+          return send(res, 200, await icloudCalendar.setEnabled(input.enabled));
+        }
+      }
+      if (url.pathname === "/v1/icloud-calendar/test" && req.method === "POST") return send(res, 200, await icloudCalendar.testConnection());
+      if (url.pathname === "/v1/icloud-calendar/mcp" && req.method === "POST") {
+        const input = await body(req);
+        if (input.method?.startsWith("notifications/")) { res.writeHead(202); return res.end(); }
+        return send(res, 200, await icloudCalendar.mcp(input));
+      }
+      return send(res, 405, { error: "method_not_allowed" });
     }
     if (url.pathname.startsWith("/v1/calendar/")) {
       if (!pushRequestAuthorized(req)) return send(res, 401, { error: "unauthorized" });

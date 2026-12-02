@@ -28,6 +28,7 @@ export function query({prompt,options}){return {close(){},async *[Symbol.asyncIt
  if(current.includes('PROTOCOL_WRAPPER_TEST'))text='<response>干净正文。\\n</response>';
  if(current.includes('SLEEP_NAG_BLOCK')){if(!options.hooks.Stop?.length)throw Error('MISSING_STOP_HOOK');text='早点睡，晚安。';}
  if(!summarizing&&current.includes('MEMORY_TEST')){const tools=options.mcpServers.lumi.tools;await tools.find(t=>t.name==='memory_search').handler({query:'共同回忆'});if(tools.some(t=>['memory_write','memory_update'].includes(t.name)))throw Error('MEMORY_WRITE_TOOL_MUST_BE_DISABLED');text+='<memory>合成记忆</memory>';}
+ if(!summarizing&&current.includes('ICLOUD_TEST')){const tools=options.mcpServers.lumi.tools;for(const name of ['calendar_list','calendar_search','calendar_create','calendar_update','calendar_delete','calendar_set_alarm'])if(!tools.some(t=>t.name===name))throw Error('ICLOUD_TOOL_MISSING');const r=await tools.find(t=>t.name==='calendar_create').handler({operation_id:'sdk-calendar-create',title:'模拟留言 🌷',starts_at:'2037-01-01',all_day:true});if(!JSON.parse(r.content[0].text).confirmed)throw Error('ICLOUD_WRITE_FAILED');}
  if(!summarizing&&current.includes('EVENTIDE_TEST')){const tool=options.mcpServers.lumi.tools.find(t=>t.name==='eventide');const result=await tool.handler({action:'status'});const state=JSON.parse(result.content[0].text);if(!state.enabled)throw Error('EVENTIDE_DISABLED');await tool.handler({action:'settle',operation_id:'sdk-test-settle',settlement:{settlement_reason:'合成互动',settlement_result:'neutral',ejaculated:false,...Object.fromEntries(Object.keys(state.payload).map(k=>[k+'_delta',0]))}});}
  if(!summarizing&&current.includes('STUDIO_TEST')){const tools=options.mcpServers.lumi.tools;const read=await tools.find(t=>t.name==='lumi_chibi_read').handler({path:'templates/小狐狸1.chibi.json'});const document=JSON.parse(JSON.parse(read.content[0].text).content);const preview=await tools.find(t=>t.name==='lumi_chibi_render').handler({document,preview_only:true});if(!preview.content.some(c=>c.type==='image'))throw Error('missing visual preview');const draft=JSON.parse(preview.content[0].text);await tools.find(t=>t.name==='lumi_chibi_send').handler({draft_id:draft.draft_id,caption:'本地模拟画作'});}
  if((typeof options.systemPrompt==='string'?options.systemPrompt:options.systemPrompt.prompt).includes('当前任务：由你整理'))text='<context_summary>【情感与关系】我与言言记得合成约定，原话“下次一起看星星”。未完成：继续聊天。</context_summary>';
@@ -37,16 +38,16 @@ export function query({prompt,options}){return {close(){},async *[Symbol.asyncIt
  yield {type:'result',subtype:'success',is_error:false,session_id:session,stop_reason:'end_turn',usage:{input_tokens:current.includes('SDK_TRANSCRIPT_FULL')?900000:100,cache_read_input_tokens:200,output_tokens:10}};
 }};}`);
   await writeFile(loader,`export async function resolve(specifier,context,next){if(specifier==='@anthropic-ai/claude-agent-sdk')return {url:${JSON.stringify(new URL('file://'+fake).href)},shortCircuit:true};return next(specifier,context);}`);
-  await writeFile(preload,`import {register} from 'node:module';import {appendFile} from 'node:fs/promises';register(${JSON.stringify(new URL('file://'+loader).href)},import.meta.url);
+  await writeFile(preload,`import {mockIcloud} from ${JSON.stringify(new URL('./helpers/icloud-caldav.js',import.meta.url).href)};const mockDAV=mockIcloud();import {register} from 'node:module';import {appendFile} from 'node:fs/promises';register(${JSON.stringify(new URL('file://'+loader).href)},import.meta.url);
 const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
- const u=String(url);if(u.includes('perception.test')){await appendFile(${JSON.stringify(join(dir,'perception-calls.jsonl'))},options.body+'\\n');const b=JSON.parse(options.body);if(b.contents[0].parts[0].inlineData?.data===Buffer.from('FAIL_MEDIA').toString('base64'))return Response.json({error:{message:'synthetic perception failure'}},{status:503});return Response.json({candidates:[{finishReason:'STOP',content:{parts:[{text:'00:01 人物挥手，音轨说“你好”，伴有鸟鸣。'}]}}],usageMetadata:{promptTokenCount:200,totalTokenCount:220,candidatesTokenCount:20}});}if(u.startsWith('http://127.0.0.1:')&&!u.includes(':1/'))return real(url,options);
+ const u=String(url);if(new URL(u).hostname.endsWith('icloud.com'))return mockDAV.fetch(u,options);if(u.includes('perception.test')){await appendFile(${JSON.stringify(join(dir,'perception-calls.jsonl'))},options.body+'\\n');const b=JSON.parse(options.body);if(b.contents[0].parts[0].inlineData?.data===Buffer.from('FAIL_MEDIA').toString('base64'))return Response.json({error:{message:'synthetic perception failure'}},{status:503});return Response.json({candidates:[{finishReason:'STOP',content:{parts:[{text:'00:01 人物挥手，音轨说“你好”，伴有鸟鸣。'}]}}],usageMetadata:{promptTokenCount:200,totalTokenCount:220,candidatesTokenCount:20}});}if(u.startsWith('http://127.0.0.1:')&&!u.includes(':1/'))return real(url,options);
  if(u.includes('/nook/memories')){await appendFile(${JSON.stringify(writes)},options.body+'\\n');return Response.json({ok:true});}
  if(u.includes('/nook/recall'))return Response.json({related:'已存在的合成记忆'});
  if(u.includes('model.test'))throw new Error('API_FALLBACK_FORBIDDEN');
  return Response.json({});};`);
   let child,stderr='';
   async function start(extraEnv={}){
-    stderr='';child=spawn(process.execPath,['--import',preload,'src/index.js'],{cwd:new URL('..',import.meta.url),env:{...process.env,PORT:String(port),LUMI_DATA_DIR:dir,LUMI_PUSH_API_TOKEN:'test-token',LUMI_HARNESS_ENABLED:'true',LUMI_CHAT_RUNTIME:'kimi-harness',LUMI_KIMI_CODE_API_KEY:'fake-key',LUMI_KIMI_CODE_CONTEXT_TOKENS:'100000',LUMI_MEMORY_API_URL:'https://memory.test',LUMI_CACHE_KEEPALIVE_ENABLED:'false',LUMI_PROMISE_ALARM_ENABLED:'false',LUMI_BACKGROUND_PULSE_MS:'600000',DUETTO_INTERNAL_PORT:String(duettoTestPort),...extraEnv},stdio:['ignore','pipe','pipe']});
+    stderr='';child=spawn(process.execPath,['--import',preload,'src/index.js'],{cwd:new URL('..',import.meta.url),env:{...process.env,PORT:String(port),LUMI_DATA_DIR:dir,LUMI_PUSH_API_TOKEN:'test-token',LUMI_ICLOUD_CALENDAR_ENABLED:'true',LUMI_ICLOUD_APPLE_ACCOUNT:'mock@example.test',LUMI_ICLOUD_APP_PASSWORD:'fake-app-password',LUMI_HARNESS_ENABLED:'true',LUMI_CHAT_RUNTIME:'kimi-harness',LUMI_KIMI_CODE_API_KEY:'fake-key',LUMI_KIMI_CODE_CONTEXT_TOKENS:'100000',LUMI_MEMORY_API_URL:'https://memory.test',LUMI_CACHE_KEEPALIVE_ENABLED:'false',LUMI_PROMISE_ALARM_ENABLED:'false',LUMI_BACKGROUND_PULSE_MS:'600000',DUETTO_INTERNAL_PORT:String(duettoTestPort),...extraEnv},stdio:['ignore','pipe','pipe']});
     child.stderr.on('data',b=>stderr+=b);child.stdout.on('data',b=>stderr+=b);
     for(let i=0;i<500;i++){if(child.exitCode!==null)throw Error(stderr);try{if((await fetch(base+'/health')).ok)return;}catch{}await new Promise(r=>setTimeout(r,40));}throw Error('backend not ready '+stderr);
   }
@@ -61,7 +62,7 @@ const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
     assert.equal(cadenceResponse.status,200);
     const cadence=await cadenceResponse.json();assert.equal(cadence.intervalMin,18);assert.equal(cadence.intervalMax,18);
     const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jhT8AAAAASUVORK5CYII=';
-    const first=await chat('MEMORY_TEST STUDIO_TEST EVENTIDE_TEST',{images:[image],stream:true});
+    const first=await chat('MEMORY_TEST STUDIO_TEST EVENTIDE_TEST ICLOUD_TEST',{images:[image],stream:true});
     assert.equal(first.status,200,await first.clone().text());
     const stream=await first.text();assert.match(stream, /"type":"text"/);assert.match(stream,/"type":"complete"/);assert.ok(!stream.includes('<memory>'));
     assert.equal((await readFile(writes,'utf8')).trim().split('\n').length,1,'retrieval never writes; only the hidden memory tag adds one memory');
@@ -78,6 +79,11 @@ const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
     assert.ok(firstCalls[0].registered.includes('lumi_chibi_render'), 'drawing tool is exposed through the existing SDK business bridge');
     assert.ok(firstCalls[0].registered.includes('lumi_chibi_read'));
     assert.ok(firstCalls[0].registered.includes('eventide'));
+    assert.ok(firstCalls[0].registered.includes('calendar_create'));
+    assert.ok(firstCalls[0].registered.some(n=>n.startsWith('lumi_calendar_')),'existing shared diary tools remain');
+    assert.equal(JSON.stringify(firstCalls).includes('fake-app-password'),false);
+    assert.equal(JSON.stringify(firstCalls).includes('mock@example.test'),false);
+    assert.equal((await fetch(base+'/v1/icloud-calendar/connection')).status,401);
     assert.match(JSON.stringify(firstCalls[0].input),/ephemeral_state/);
     assert.equal(firstCalls.length,1,'Eventide uses no auxiliary model request');
     assert.ok(JSON.parse(await readFile(join(dir,'eventide-state.json'),'utf8')).state);
