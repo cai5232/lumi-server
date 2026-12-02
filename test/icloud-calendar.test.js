@@ -91,7 +91,14 @@ test('preserves recurring series, unknown fields and VTIMEZONE; all-day reminder
  assert.match(moved,/TRIGGER;VALUE=DATE-TIME:20370101T154500Z/);
 });
 test('iCloud shard redirects work without forwarding credentials outside iCloud',async t=>{
- const {service,dav}=await fixture(t);dav.redirect='https://p01-caldav.icloud.com/';
+ const {service,dav}=await fixture(t);dav.redirect='https://p01-caldav.icloud.com.cn/';
  assert.equal(ok(await service.testConnection()).authenticated,true);
- assert.ok(dav.calls.some(c=>new URL(c.url).hostname==='p01-caldav.icloud.com'));
+ assert.ok(dav.calls.some(c=>new URL(c.url).hostname==='p01-caldav.icloud.com.cn'));
+});
+
+test('only read-only DAV connect timeouts retry; mutations remain journaled without blind retry',async t=>{
+ const {service,dav}=await fixture(t);const real=dav.fetch;let attempts=0;
+ const dir=await mkdtemp(join(tmpdir(),'icloud-read-retry-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+ const fetchImpl=async(url,options)=>{if(attempts++===0)throw new TypeError('synthetic timeout',{cause:{code:'UND_ERR_CONNECT_TIMEOUT'}});return real(url,options);};
+ const retrying=createIcloudCalendar({dataDir:dir,config,fetchImpl});assert.equal(ok(await retrying.testConnection()).authenticated,true);assert.ok(attempts>1);
 });

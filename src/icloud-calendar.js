@@ -60,7 +60,7 @@ export function createIcloudCalendar({dataDir,config=icloudCalendarConfig(),fetc
  function allowedUrl(value) {
   const url=new URL(value);
   const test=allowTestOrigin&&url.origin===new URL(config.serverUrl).origin;
-  if (url.username||url.password||(!test&&(url.protocol!=='https:'||!(url.hostname==='icloud.com'||url.hostname.endsWith('.icloud.com')))))error('untrusted_calendar_url');
+  if (url.username||url.password||(!test&&(url.protocol!=='https:'||!['icloud.com','icloud.com.cn'].some(domain=>url.hostname===domain||url.hostname.endsWith('.'+domain)))))error('untrusted_calendar_url');
   return url.href;
  }
  async function transport(...args) {
@@ -73,7 +73,15 @@ export function createIcloudCalendar({dataDir,config=icloudCalendarConfig(),fetc
   const signal=AbortSignal.any([active.signal,AbortSignal.timeout(20000)]);
   for(let redirects=0;redirects<6;redirects++) {
    let response;
-   try {response=await fetchImpl(url,{...options,redirect:'manual',signal});} catch {error(stopped?'calendar_disabled':'calendar_network_error');}
+   for(let attempt=0;attempt<2;attempt++) {
+    try {response=await fetchImpl(url,{...options,redirect:'manual',signal});break;}
+    catch(e) {
+     const transient=['UND_ERR_CONNECT_TIMEOUT','ECONNRESET','ETIMEDOUT','EAI_AGAIN'].includes(e?.cause?.code||e?.code);
+     // Retry only read-only DAV requests, within the original request deadline.
+     if(attempt===0&&transient&&!signal.aborted&&['GET','PROPFIND','REPORT'].includes(options.method||'GET'))continue;
+     error(stopped?'calendar_disabled':'calendar_network_error');
+    }
+   }
    if ([301,302,307,308].includes(response.status)) {
     const destination=allowedUrl(new URL(response.headers.get('location'),url).href);await response.body?.cancel();
     if(options.redirect==='manual')return new Response(null,{status:response.status,headers:response.headers});
@@ -81,7 +89,10 @@ export function createIcloudCalendar({dataDir,config=icloudCalendarConfig(),fetc
    }
    if ([401,403].includes(response.status)) {await response.body?.cancel();error(response.status===401?'calendar_auth_failed':'calendar_permission_denied',response.status);}
    if (response.status===412) {await response.body?.cancel();return new Response(null,{status:412,headers:response.headers});}
-   if (!response.ok&&response.status!==404) {await response.body?.cancel();error('calendar_http_error',response.status);}
+   // Apple's well-known GET probe may return 400 even though root CalDAV works.
+   // Let tsdav's discovery algorithm continue to the authenticated root probe.
+   const discoveryFallback=new URL(url).pathname==='/.well-known/caldav'&&[400,405,501].includes(response.status);
+   if (!response.ok&&response.status!==404&&!discoveryFallback) {await response.body?.cancel();error('calendar_http_error',response.status);}
    // Bound DAV/ICS responses before passing them to the parsers. Never log bodies.
    const chunks=[];let size=0;
    for await(const chunk of response.body||[]) {size+=chunk.length;if(size>8_000_000)error('calendar_response_too_large');chunks.push(chunk);}

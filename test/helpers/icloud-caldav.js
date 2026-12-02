@@ -29,6 +29,7 @@ export function mockIcloud() {
    if(range)entries=entries.filter(([,obj])=>calendarEvents(obj.data).some(e=>Date.parse(e.starts_at)<parse(range[2])&&Date.parse(e.ends_at)>parse(range[1])));
    return multi(entries.map(([url,obj])=>prop(new URL(url).pathname,`<d:getetag>${esc(obj.etag)}</d:getetag><c:calendar-data>${esc(obj.data)}</c:calendar-data>`)).join(''));
   }
+  if(method==='GET'&&path==='/.well-known/caldav')return new Response(null,{status:400});
   const existing=objects.get(String(url));
   if(method==='GET')return existing?new Response(existing.data,{headers:{etag:existing.etag,'content-type':'text/calendar'}}):new Response(null,{status:404});
   if(method==='PUT'||method==='DELETE') {

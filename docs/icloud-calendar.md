@@ -56,7 +56,7 @@ curl -X POST "$LUMI_PUBLIC_BASE_URL/v1/icloud-calendar/test" \
 
 彻底撤销云端访问：在 account.apple.com 的「App 专用密码」中删除 Lumi Calendar 对应密码，再移除后端两个凭据变量。仅断开本模块不会在 Apple 侧撤销密码。LUMI_ICLOUD_CALENDAR_ENABLED=false 是部署级硬开关，HTTP 接口不能绕过。
 
-状态和重试回执在 LUMI_DATA_DIR/icloud-calendar/state.json，专属日志在同目录 operations.jsonl，目录 0700、文件 0600。日志仅含时间、工具名、成功状态、标准化错误码、HTTP 状态和耗时；不含账号、密码、认证头、URL、事件 UID、日程标题或备注。凭据只从进程环境读取，不保存到状态文件、不进入工具 schema 或模型请求。DAV 重定向仅接受 HTTPS iCloud 域名；拒绝其他域名，不转发凭据。单次 HTTP 请求 20 秒超时，最大响应 8MB。当前部署沿用单 Node 进程执行模式；多个副本不能共享同一状态文件，需要额外分布式事务协调。
+状态和重试回执在 LUMI_DATA_DIR/icloud-calendar/state.json，专属日志在同目录 operations.jsonl，目录 0700、文件 0600。日志仅含时间、工具名、成功状态、标准化错误码、HTTP 状态和耗时；不含账号、密码、认证头、URL、事件 UID、日程标题或备注。凭据只从进程环境读取，不保存到状态文件、不进入工具 schema 或模型请求。DAV 重定向仅接受 HTTPS icloud.com 和 icloud.com.cn 官方域名；拒绝其他域名，不转发凭据。单次 HTTP 请求 20 秒超时，最大响应 8MB。当前部署沿用单 Node 进程执行模式；多个副本不能共享同一状态文件，需要额外分布式事务协调。
 
 ## 验证 iPhone 双向同步
 
@@ -66,5 +66,7 @@ curl -X POST "$LUMI_PUBLIC_BASE_URL/v1/icloud-calendar/test" \
 4. 在 iPhone 修改这条测试日程的备注，再让模型 calendar_list/calendar_search；应读到手机修改后的内容和新 ETag。
 5. 退出 Lumi 或关闭手机，再让后端自主活动创建另一条测试留言；手机恢复联网后打开系统日历，确认出现。后台只有在模型选择调用日历工具时创建日程，不强制每轮创建。
 6. 只用这些专门的测试日程验证修改/提醒/删除，不触碰已有真实日程。
+
+兼容 Apple well-known GET 探测返回 400 后回退到根 CalDAV，以及中国大陆 iCloud 分片域名。
 
 本次自动测试使用内存 CalDAV 服务和真实 tsdav 协议客户端，覆盖模拟认证、发现、增删改查、中文、多行、Emoji、全天/跨天、UTC/上海时区、提醒、幂等、重启、响应丢失、并发 ETag 冲突、权限、恶意重定向、脱敏、开关、独立 MCP 和 SDK 自主唤醒。没有真实 Apple 凭据时，不宣称真实 iCloud 认证或手机同步已经验证。
