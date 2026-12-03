@@ -12,6 +12,10 @@ Pinned upstream is recorded in `hereabouts-upstream.json`; `vendor/hereabouts` i
 - Network/auth/disabled states return bounded safe errors or empty context and do not block ordinary chat. Main path waits at most 1.5s for the local bridge. The upstream formatter checks generation/device/coordinate system and labels stale/poor fixes rather than presenting them as live.
 - Upstream stores the latest location snapshot and may store city-level completed-trip summaries in `trips.jsonl`. Do not describe it as storing no travel history.
 
+## Weather on this VPS
+
+Open-Meteo TLS connections from this host time out. The separate `scripts/hereabouts-collector.py` host adapter supplies AMap district weather to upstream’s unchanged weather cadence/retry/formatter. Install the script at `/opt/lumi-hereabouts-collector.py` and `scripts/hereabouts-weather.conf` at `/etc/systemd/system/hereabouts.service.d/weather.conf`. Live weather is queried at most once per 20 minutes and forecast at most once per 3 hours when the district is unchanged (approximately 80 weather calls/day). District changes may add calls. A failed forecast keeps confirmed live weather; failed live requests retain existing stale/error handling. No made-up weather or extra geocoding is used. `scripts/test-hereabouts-weather.py` tests parsing, Asia/Shanghai timestamps, cadence and failures offline.
+
 ## Operations
 
 First setup stays disabled until Apple login, owner device selection and landmark coordinate calibration are complete. Do not reuse the Calendar App-specific password for Find My. Never infer a Chinese coordinate system without calibration. Keep Apple region-specific URL/SNI/TLS validation intact; the upstream optional global-edge route only changes strict Apple-host DNS targets.
