@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="176" viewBox="0 0 560 176">
+<rect x="1" y="1" width="558" height="174" rx="14" fill="#fcfbf5" stroke="#b9cfae" stroke-width="1.2"/>
+<rect x="1" y="1" width="558" height="34" rx="14" fill="#eef6e8"/><rect x="1" y="20" width="558" height="15" fill="#eef6e8"/>
+<circle cx="410" cy="1" r="9" fill="#ffffff" stroke="#b9cfae" stroke-width="1.2"/>
+<circle cx="410" cy="175" r="9" fill="#ffffff" stroke="#b9cfae" stroke-width="1.2"/>
+<path d="M410 14 V162" stroke="#b9cfae" stroke-width="1.2" stroke-dasharray="3 5"/>
+<text x="22" y="23" text-anchor="start" font-family="-apple-system, 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif" font-size="12.5" fill="#3f5542" font-weight="600" letter-spacing="1">里程账</text>
+<text x="78" y="23" text-anchor="start" font-family="-apple-system, 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif" font-size="10.5" fill="#6f8470">trips.jsonl · 只追加，从不改写</text>
+<text x="392" y="23" text-anchor="end" font-family="'SF Mono', Menlo, Consolas, 'Noto Sans Mono CJK SC', monospace" font-size="10.5" fill="#6f8470">2026-11-29</text>
+<text x="22" y="70" text-anchor="start" font-family="'Songti SC', 'Noto Serif CJK SC', 'Noto Serif SC', serif" font-size="22" fill="#3f5542">广州市</text>
+<text x="118" y="70" text-anchor="start" font-family="Georgia, 'Iowan Old Style', serif" font-size="20" fill="#9fb097">→</text>
+<text x="146" y="70" text-anchor="start" font-family="'Songti SC', 'Noto Serif CJK SC', 'Noto Serif SC', serif" font-size="22" fill="#3f5542">清远市</text>
+<text x="22" y="94" text-anchor="start" font-family="-apple-system, 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif" font-size="11.5" fill="#6f8470">18:30 — 19:31  ·  高铁  ·  路过 1 座  ·  回家路上</text>
+<text x="22" y="134" text-anchor="start" font-family="Georgia, 'Iowan Old Style', serif" font-size="30" fill="#4f7d5c">119</text>
+<text x="76" y="134" text-anchor="start" font-family="-apple-system, 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif" font-size="12" fill="#6f8470">公里</text>
+<text x="122" y="134" text-anchor="start" font-family="Georgia, 'Iowan Old Style', serif" font-size="30" fill="#4f7d5c">61</text>
+<text x="160" y="134" text-anchor="start" font-family="-apple-system, 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif" font-size="12" fill="#6f8470">分钟</text>
+<text x="206" y="134" text-anchor="start" font-family="Georgia, 'Iowan Old Style', serif" font-size="30" fill="#4f7d5c">287</text>
+<text x="262" y="134" text-anchor="start" font-family="-apple-system, 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif" font-size="12" fill="#6f8470">km/h 最快</text>
+<text x="22" y="158" text-anchor="start" font-family="-apple-system, 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif" font-size="10.5" fill="#9fb097">祂那边：[里程] 这一程约 119 公里、61 分钟；今年第 17 程、第 9 次高铁。</text>
+<text x="430" y="68" text-anchor="start" font-family="-apple-system, 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif" font-size="11" fill="#6f8470">今年</text>
+<text x="430" y="100" text-anchor="start" font-family="'Songti SC', 'Noto Serif CJK SC', 'Noto Serif SC', serif" font-size="20" fill="#3f5542">第 17 程</text>
+<text x="430" y="124" text-anchor="start" font-family="-apple-system, 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif" font-size="10.5" fill="#6f8470">第 9 次高铁 · 回家 11 次</text>
+<text x="430" y="150" text-anchor="start" font-family="-apple-system, 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif" font-size="12.5" fill="#4f7d5c" font-weight="600">一共 4,312 公里</text>
+<g transform="translate(522 24) scale(0.5)"><path d="M-26 -4 H18 Q30 -4 32 6 V10 H-26z" fill="#6f9d7a"/><rect x="-22" y="-1" width="9" height="6" rx="1.5" fill="#fdf9f1"/><rect x="-9" y="-1" width="9" height="6" rx="1.5" fill="#fdf9f1"/><rect x="4" y="-1" width="9" height="6" rx="1.5" fill="#fdf9f1"/><path d="M-30 4 h3 M-34 7 h5" stroke="#6f9d7a" stroke-width="1.6" stroke-linecap="round"/><circle cx="-16" cy="12" r="2.4" fill="#4f7d5c"/><circle cx="14" cy="12" r="2.4" fill="#4f7d5c"/></g>
+</svg>

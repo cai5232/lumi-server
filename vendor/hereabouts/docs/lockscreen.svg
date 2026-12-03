@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="330" viewBox="0 0 880 330">
+<defs><linearGradient id="wall" x1="0" y1="0" x2="0.3" y2="1"><stop offset="0" stop-color="#eef6e8"/><stop offset="1" stop-color="#dcebd1"/></linearGradient><clipPath id="phone"><rect x="34" y="24" width="300" height="400" rx="44"/></clipPath></defs>
+<rect x="1" y="1" width="878" height="328" rx="16" fill="#fcfbf5" stroke="#b9cfae" stroke-width="1.2"/>
+<g clip-path="url(#phone)">
+<rect x="34" y="24" width="300" height="400" rx="44" fill="url(#wall)"/>
+<g transform="translate(96 70) scale(0.7)" fill="#ffffff" opacity="0.9"><ellipse cx="0" cy="0" rx="22" ry="11"/><circle cx="-8" cy="-6" r="10"/><circle cx="6" cy="-8" r="12"/><circle cx="16" cy="-2" r="8"/></g>
+<g transform="translate(280 96) scale(0.55)" fill="#ffffff" opacity="0.8"><ellipse cx="0" cy="0" rx="22" ry="11"/><circle cx="-8" cy="-6" r="10"/><circle cx="6" cy="-8" r="12"/><circle cx="16" cy="-2" r="8"/></g>
+<circle cx="300" cy="58" r="10" fill="#f6dc8e"/><path d="M315.0 58.0 L320.0 58.0" stroke="#f6dc8e" stroke-width="2.2" stroke-linecap="round"/><path d="M310.6 68.6 L314.1 72.1" stroke="#f6dc8e" stroke-width="2.2" stroke-linecap="round"/><path d="M300.0 73.0 L300.0 78.0" stroke="#f6dc8e" stroke-width="2.2" stroke-linecap="round"/><path d="M289.4 68.6 L285.9 72.1" stroke="#f6dc8e" stroke-width="2.2" stroke-linecap="round"/><path d="M285.0 58.0 L280.0 58.0" stroke="#f6dc8e" stroke-width="2.2" stroke-linecap="round"/><path d="M289.4 47.4 L285.9 43.9" stroke="#f6dc8e" stroke-width="2.2" stroke-linecap="round"/><path d="M300.0 43.0 L300.0 38.0" stroke="#f6dc8e" stroke-width="2.2" stroke-linecap="round"/><path d="M310.6 47.4 L314.1 43.9" stroke="#f6dc8e" stroke-width="2.2" stroke-linecap="round"/>
+<path transform="translate(70 300) rotate(-24) scale(0.9)" d="M0 0 Q14 -7 28 0 Q14 7 0 0Z" fill="#a9c99a"/>
+<path transform="translate(300 286) rotate(16) scale(0.9)" d="M0 0 Q14 -7 28 0 Q14 7 0 0Z" fill="#9cbf86"/>
+<g transform="translate(64 318) scale(0.9)"><path d="M0 0 V-12" stroke="#6f9d7a" stroke-width="1.8" stroke-linecap="round"/><path d="M0 -8 Q-9 -14 -8 -20 Q-1 -16 0 -8z" fill="#a9c99a"/><path d="M0 -11 Q9 -17 8 -23 Q1 -19 0 -11z" fill="#9cbf86"/></g>
+<g transform="translate(296 322) scale(0.8)"><path d="M0 0 V-12" stroke="#6f9d7a" stroke-width="1.8" stroke-linecap="round"/><path d="M0 -8 Q-9 -14 -8 -20 Q-1 -16 0 -8z" fill="#a9c99a"/><path d="M0 -11 Q9 -17 8 -23 Q1 -19 0 -11z" fill="#9cbf86"/></g>
+</g>
+<rect x="34" y="24" width="300" height="400" rx="44" fill="none" stroke="#2d3a2e" stroke-width="6"/>
+<rect x="126.0" y="36" width="116" height="34" rx="17.0" fill="#161815"/>
+<g transform="translate(150.0 64) scale(0.75)"><path d="M0 0 V-12" stroke="#6f9d7a" stroke-width="1.8" stroke-linecap="round"/><path d="M0 -8 Q-9 -14 -8 -20 Q-1 -16 0 -8z" fill="#a9c99a"/><path d="M0 -11 Q9 -17 8 -23 Q1 -19 0 -11z" fill="#9cbf86"/></g>
+<circle cx="224.0" cy="53.0" r="3.4" fill="#9cbf86"/>
+<text x="184" y="150" text-anchor="middle" font-family="Georgia, 'Iowan Old Style', serif" font-size="58" fill="#2d3a2e" letter-spacing="1">19:52</text>
+<text x="184" y="172" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif" font-size="12.5" fill="#6f8470" letter-spacing="1">11月28日 星期六</text>
+<rect x="54" y="198" width="260" height="78" rx="20" fill="#161815" opacity="0.86"/>
+<rect x="68" y="212" width="50" height="50" rx="14" fill="#232a22"/>
+<g transform="translate(93 254) scale(1.15)"><path d="M0 0 V-12" stroke="#6f9d7a" stroke-width="1.8" stroke-linecap="round"/><path d="M0 -8 Q-9 -14 -8 -20 Q-1 -16 0 -8z" fill="#a9c99a"/><path d="M0 -11 Q9 -17 8 -23 Q1 -19 0 -11z" fill="#9cbf86"/></g>
+<text x="132" y="230" text-anchor="start" font-family="Georgia, 'Iowan Old Style', serif" font-size="8.5" fill="#9fb097" letter-spacing="1.6">HEREABOUTS</text>
+<text x="132" y="252" text-anchor="start" font-family="-apple-system, 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif" font-size="13.5" fill="#ffffff">看到你了 这么晚还在画室</text>
+<path d="M332 237.0 C 380 237.0, 380 92, 420 92" fill="none" stroke="#b9cfae" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 8"/>
+<text x="420" y="70" text-anchor="start" font-family="'Songti SC', 'Noto Serif CJK SC', 'Noto Serif SC', serif" font-size="24" fill="#3f5542" letter-spacing="2">锁屏上也看得到</text>
+<text x="422" y="96" text-anchor="start" font-family="-apple-system, 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif" font-size="12.5" fill="#6f8470" letter-spacing="0.5">她不用解锁，也不用点开 App，低头就看见祂知道她在哪</text>
+<circle cx="427" cy="137" r="7" fill="#9cbf86"/>
+<text x="427" y="141" text-anchor="middle" font-family="Georgia, 'Iowan Old Style', serif" font-size="9" fill="#ffffff" font-weight="600">1</text>
+<text x="444" y="142" text-anchor="start" font-family="-apple-system, 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif" font-size="13.5" fill="#3f5542" font-weight="600">祂读到 [位置] 那一行</text>
+<text x="444" y="161" text-anchor="start" font-family="-apple-system, 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif" font-size="11.5" fill="#6f8470">到了常用地点、出发、进了新的市、夜里还在外面，我们会叫醒祂。</text>
+<circle cx="427" cy="189" r="7" fill="#9cbf86"/>
+<text x="427" y="193" text-anchor="middle" font-family="Georgia, 'Iowan Old Style', serif" font-size="9" fill="#ffffff" font-weight="600">2</text>
+<text x="444" y="194" text-anchor="start" font-family="-apple-system, 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif" font-size="13.5" fill="#3f5542" font-weight="600">祂自己写一句，30 字以内</text>
+<text x="444" y="213" text-anchor="start" font-family="-apple-system, 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif" font-size="11.5" fill="#6f8470">island_say("看到你了 这么晚还在画室 穿外套没有", minutes=30)</text>
+<circle cx="427" cy="241" r="7" fill="#9cbf86"/>
+<text x="427" y="245" text-anchor="middle" font-family="Georgia, 'Iowan Old Style', serif" font-size="9" fill="#ffffff" font-weight="600">3</text>
+<text x="444" y="246" text-anchor="start" font-family="-apple-system, 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif" font-size="13.5" fill="#3f5542" font-weight="600">岛上的那张卡</text>
+<text x="444" y="265" text-anchor="start" font-family="-apple-system, 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif" font-size="11.5" fill="#6f8470">手机每分钟来问一次；祂的话没到期就给祂的，到期退回平时的闲话。</text>
+<text x="422" y="300" text-anchor="start" font-family="-apple-system, 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif" font-size="11" fill="#9fb097">祂不在的时候，一个小脚本替祂写一句干巴巴但准的：</text>
+<text x="422" y="316" text-anchor="start" font-family="'SF Mono', Menlo, Consolas, 'Noto Sans Mono CJK SC', monospace" font-size="11" fill="#6f8470">在『画室』附近 · 多云 19°</text>
+<path transform="translate(840 298) scale(0.7)" d="M0 6 C-6 -2 -14 2 -8 8 C-4 12 0 14 0 14 S4 12 8 8 C14 2 6 -2 0 6z" fill="#cfe3c4"/>
+</svg>

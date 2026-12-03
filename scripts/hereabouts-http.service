@@ -1,0 +1,27 @@
+[Unit]
+Description=Lumi Hereabouts private read-only bridge
+After=network-online.target docker.service
+Wants=network-online.target
+[Service]
+User=hereabouts
+Group=hereabouts
+EnvironmentFile=/etc/hereabouts/bridge.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/hereabouts/.venv/bin/python /opt/lumi-hereabouts-http.py
+Restart=on-failure
+RestartSec=10
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadOnlyPaths=/opt/hereabouts /etc/hereabouts /var/lib/hereabouts
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+MemoryMax=128M
+TasksMax=16
+[Install]
+WantedBy=multi-user.target

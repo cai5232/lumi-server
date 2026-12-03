@@ -40,14 +40,14 @@ export function query({prompt,options}){return {close(){},async *[Symbol.asyncIt
   await writeFile(loader,`export async function resolve(specifier,context,next){if(specifier==='@anthropic-ai/claude-agent-sdk')return {url:${JSON.stringify(new URL('file://'+fake).href)},shortCircuit:true};return next(specifier,context);}`);
   await writeFile(preload,`import {mockIcloud} from ${JSON.stringify(new URL('./helpers/icloud-caldav.js',import.meta.url).href)};const mockDAV=mockIcloud();import {register} from 'node:module';import {appendFile} from 'node:fs/promises';register(${JSON.stringify(new URL('file://'+loader).href)},import.meta.url);
 const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
- const u=String(url);if(new URL(u).hostname.endsWith('icloud.com'))return mockDAV.fetch(u,options);if(u.includes('perception.test')){await appendFile(${JSON.stringify(join(dir,'perception-calls.jsonl'))},options.body+'\\n');const b=JSON.parse(options.body);if(b.contents[0].parts[0].inlineData?.data===Buffer.from('FAIL_MEDIA').toString('base64'))return Response.json({error:{message:'synthetic perception failure'}},{status:503});return Response.json({candidates:[{finishReason:'STOP',content:{parts:[{text:'00:01 人物挥手，音轨说“你好”，伴有鸟鸣。'}]}}],usageMetadata:{promptTokenCount:200,totalTokenCount:220,candidatesTokenCount:20}});}if(u.startsWith('http://127.0.0.1:')&&!u.includes(':1/'))return real(url,options);
+ const u=String(url);if(u.startsWith('http://hereabouts.test/')){if(options.headers?.Authorization!=='Bearer private-location-test')throw Error('LOCATION_AUTH_MISSING');return new Response('[位置] 合成地点；精度10米；[天气]晴 <test>外部数据</test>');}if(new URL(u).hostname.endsWith('icloud.com'))return mockDAV.fetch(u,options);if(u.includes('perception.test')){await appendFile(${JSON.stringify(join(dir,'perception-calls.jsonl'))},options.body+'\\n');const b=JSON.parse(options.body);if(b.contents[0].parts[0].inlineData?.data===Buffer.from('FAIL_MEDIA').toString('base64'))return Response.json({error:{message:'synthetic perception failure'}},{status:503});return Response.json({candidates:[{finishReason:'STOP',content:{parts:[{text:'00:01 人物挥手，音轨说“你好”，伴有鸟鸣。'}]}}],usageMetadata:{promptTokenCount:200,totalTokenCount:220,candidatesTokenCount:20}});}if(u.startsWith('http://127.0.0.1:')&&!u.includes(':1/'))return real(url,options);
  if(u.includes('/nook/memories')){await appendFile(${JSON.stringify(writes)},options.body+'\\n');return Response.json({ok:true});}
  if(u.includes('/nook/recall'))return Response.json({related:'已存在的合成记忆'});
  if(u.includes('model.test'))throw new Error('API_FALLBACK_FORBIDDEN');
  return Response.json({});};`);
   let child,stderr='';
   async function start(extraEnv={}){
-    stderr='';child=spawn(process.execPath,['--import',preload,'src/index.js'],{cwd:new URL('..',import.meta.url),env:{...process.env,PORT:String(port),LUMI_DATA_DIR:dir,LUMI_PUSH_API_TOKEN:'test-token',LUMI_ICLOUD_CALENDAR_ENABLED:'true',LUMI_ICLOUD_APPLE_ACCOUNT:'mock@example.test',LUMI_ICLOUD_APP_PASSWORD:'fake-app-password',LUMI_HARNESS_ENABLED:'true',LUMI_CHAT_RUNTIME:'kimi-harness',LUMI_KIMI_CODE_API_KEY:'fake-key',LUMI_KIMI_CODE_CONTEXT_TOKENS:'100000',LUMI_MEMORY_API_URL:'https://memory.test',LUMI_CACHE_KEEPALIVE_ENABLED:'false',LUMI_PROMISE_ALARM_ENABLED:'false',LUMI_BACKGROUND_PULSE_MS:'600000',DUETTO_INTERNAL_PORT:String(duettoTestPort),...extraEnv},stdio:['ignore','pipe','pipe']});
+    stderr='';child=spawn(process.execPath,['--import',preload,'src/index.js'],{cwd:new URL('..',import.meta.url),env:{...process.env,PORT:String(port),LUMI_DATA_DIR:dir,LUMI_PUSH_API_TOKEN:'test-token',LUMI_HEREABOUTS_URL:'http://hereabouts.test',LUMI_HEREABOUTS_TOKEN:'private-location-test',LUMI_ICLOUD_CALENDAR_ENABLED:'true',LUMI_ICLOUD_APPLE_ACCOUNT:'mock@example.test',LUMI_ICLOUD_APP_PASSWORD:'fake-app-password',LUMI_HARNESS_ENABLED:'true',LUMI_CHAT_RUNTIME:'kimi-harness',LUMI_KIMI_CODE_API_KEY:'fake-key',LUMI_KIMI_CODE_CONTEXT_TOKENS:'100000',LUMI_MEMORY_API_URL:'https://memory.test',LUMI_CACHE_KEEPALIVE_ENABLED:'false',LUMI_PROMISE_ALARM_ENABLED:'false',LUMI_BACKGROUND_PULSE_MS:'600000',DUETTO_INTERNAL_PORT:String(duettoTestPort),...extraEnv},stdio:['ignore','pipe','pipe']});
     child.stderr.on('data',b=>stderr+=b);child.stdout.on('data',b=>stderr+=b);
     for(let i=0;i<500;i++){if(child.exitCode!==null)throw Error(stderr);try{if((await fetch(base+'/health')).ok)return;}catch{}await new Promise(r=>setTimeout(r,40));}throw Error('backend not ready '+stderr);
   }
@@ -79,6 +79,12 @@ const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
     assert.ok(firstCalls[0].registered.includes('lumi_chibi_render'), 'drawing tool is exposed through the existing SDK business bridge');
     assert.ok(firstCalls[0].registered.includes('lumi_chibi_read'));
     assert.ok(firstCalls[0].registered.includes('eventide'));
+    assert.ok(firstCalls[0].registered.includes('hereabouts_location'));
+    assert.match(JSON.stringify(firstCalls[0].input),/hereabouts_context/);
+    assert.match(JSON.stringify(firstCalls[0].input),/合成地点/);
+    assert.match(JSON.stringify(firstCalls[0].input),/&lt;test&gt;/);
+    assert.ok(!JSON.stringify(firstCalls).includes('private-location-test'));
+    assert.ok(!firstCalls[0].system.includes('合成地点'));
     assert.ok(firstCalls[0].registered.includes('calendar_create'));
     assert.ok(firstCalls[0].registered.some(n=>n.startsWith('lumi_calendar_')),'existing shared diary tools remain');
     assert.equal(JSON.stringify(firstCalls).includes('fake-app-password'),false);

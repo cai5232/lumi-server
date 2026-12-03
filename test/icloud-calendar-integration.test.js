@@ -14,7 +14,7 @@ test('existing callModel exposes identical iCloud schemas in chat and wake and e
  const dav=mockIcloud(),icloudCalendar=createIcloudCalendar({dataDir,config:{enabled:true,username:'mock@example.test',password:'fake-app-password',serverUrl:dav.origin,writeName:'沈屿的留言',readNames:[]},fetchImpl:dav.fetch});
  const captures=[];
  const context={URL,console,process:{env:{}},serverZenMuxRoute:null,modelTemperature:()=>1,relayEndpoint:()=>'',removeMalformedAnthropicThinkingBlocks,
-  mcpClientStore:{read:async()=>({servers:[]})},calendarTools:[],foodTools:[],lubdubTools:[],chibiTools:[],eventideStore:{enabled:false},eventideTools:[],icloudCalendar,icloudCalendarTools,
+  mcpClientStore:{read:async()=>({servers:[]})},calendarTools:[],foodTools:[],lubdubTools:[],chibiTools:[],hereabouts:{configured:false},hereaboutsTools:[],eventideStore:{enabled:false},eventideTools:[],icloudCalendar,icloudCalendarTools,
   appControl:{get:async()=>({apps:[]})},ENGAWA_SERVER_ID:'engawa',cacheMessages:m=>m,cacheDiagnosticCapture:()=>null,
   createNocturneTools:()=>({tools:[]}),readChatPersona:async()=>'unchanged persona',sentinelGenerationControllers:new Map(),
   cacheUsage:()=>({read:0,created:0}),cacheStats:{modelCalls:0,cacheReadTokens:0,cacheWriteTokens:0},saveCacheStats:async()=>{},recordModelRequest:async()=>{},randomUUID:()=> 'id',modelRequestLogJSON:JSON.stringify,

@@ -1,3 +1,4 @@
+import { createHereabouts, hereaboutsTools } from './hereabouts.js';
 import { createIcloudCalendar, icloudCalendarTools } from './icloud-calendar.js';
 import { createEventideStore, eventideTools } from './eventide.js';
 import { visibleResponse } from './visible-response.js';
@@ -166,6 +167,7 @@ const emotionStatePath = join(dataDir, "emotion-state.json");
 const pulseStore = createPulseStore(join(dataDir, "pulse-state.json"));
 const eventideStore = createEventideStore(join(dataDir, "eventide-state.json"));
 const icloudCalendar = createIcloudCalendar({ dataDir });
+const hereabouts = createHereabouts();
 const murmurRoutePath = join(dataDir, "murmur-routes.enc.json");
 const cacheStatsPath = join(dataDir, "cache-stats.json");
 const modelRequestStore = createModelRequestStore(dataDir);
@@ -2340,6 +2342,12 @@ async function callModel({ messages, harnessContext = null, maxOutputTokens, use
       mcpTools.push({ type: "function", function: { name: tool.name, description: tool.description, parameters: tool.inputSchema } });
     }
   }
+  if (mcpThreadId && !singleAttempt && hereabouts.configured) {
+    for (const tool of hereaboutsTools) {
+      mcpToolMap.set(tool.name, { tool, hereabouts: true, allowWrite: false, execute: () => hereabouts.execute() });
+      mcpTools.push({ type: "function", function: { name: tool.name, description: tool.description, parameters: tool.inputSchema } });
+    }
+  }
   if (mcpThreadId && !singleAttempt && eventideStore.enabled) {
     for (const tool of eventideTools) {
       mcpToolMap.set(tool.name,{tool,eventide:true,allowWrite:true,execute:args=>eventideStore.run(args.action,args,{threadId:mcpThreadId})});
@@ -2426,7 +2434,7 @@ async function callModel({ messages, harnessContext = null, maxOutputTokens, use
     }
   }
   const anthropicLocalTools = nativeAnthropic && mcpRound < 4
-    ? mcpTools.filter(({ function: tool }) => nativeKimiCache || customProvider?.apiFormat === "anthropic" || mcpToolMap.get(tool.name)?.server?.id === ENGAWA_SERVER_ID || mcpToolMap.get(tool.name)?.engawaPhoto || mcpToolMap.get(tool.name)?.chibi || mcpToolMap.get(tool.name)?.eventide || mcpToolMap.get(tool.name)?.icloudCalendar || mcpToolMap.get(tool.name)?.tool?.name === "surf_web_and_save" || mcpToolMap.get(tool.name)?.appControlTool || mcpToolMap.get(tool.name)?.lubdubTool || mcpToolMap.get(tool.name)?.friendCircleTool || mcpToolMap.get(tool.name)?.nativeAlarmTool)
+    ? mcpTools.filter(({ function: tool }) => nativeKimiCache || customProvider?.apiFormat === "anthropic" || mcpToolMap.get(tool.name)?.server?.id === ENGAWA_SERVER_ID || mcpToolMap.get(tool.name)?.engawaPhoto || mcpToolMap.get(tool.name)?.chibi || mcpToolMap.get(tool.name)?.hereabouts || mcpToolMap.get(tool.name)?.eventide || mcpToolMap.get(tool.name)?.icloudCalendar || mcpToolMap.get(tool.name)?.tool?.name === "surf_web_and_save" || mcpToolMap.get(tool.name)?.appControlTool || mcpToolMap.get(tool.name)?.lubdubTool || mcpToolMap.get(tool.name)?.friendCircleTool || mcpToolMap.get(tool.name)?.nativeAlarmTool)
       .map(({ function: tool }) => ({ name: tool.name, description: tool.description, input_schema: tool.parameters }))
     : [];
   if (isHarness) {
@@ -3685,10 +3693,11 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
     /小组件|互动卡片|交互卡片|可勾选|勾选清单|沙盒卡片|interactive widget/i.test(String(worldBookInput || ""))
     ? promptText("widget-directive-13")
     : "";
+  const hereaboutsContext = !callMode && !desktopCompanion ? await hereabouts.context() : "";
   const incomingAlreadyInHistory = incomingUserMessage?.id && relevantMessages.some(message => message.id === incomingUserMessage.id);
   const incrementalFailures = ["kimi-harness", "kimi-acp"].includes(customProvider?.runtime)
     ? incrementalFailureDelivery(failureTimeline) : {ids: [], content: ""};
-  const userModelContent = withUserMessageTimestamp(incomingAlreadyInHistory ? null : incomingUserMessage, `${systemContext}${friendCircleDirective}${widgetDirective}${emotionDirective}\n\n${liveAttentionContext.content}\n${sleepingMessages}${capsuleDelivery?.content || ""}${proactiveDirective}${autonomousMailDirective}${phoneActivityDirective}${sentinelActionRule}${engawaDirective}${nativeAlarmState}${alarmDirective}${calendarDirective}${appControlState}\n${commandFeedbackContext}${desktopContext}\n\n${input}${incrementalFailures.content}${keepsakeDirective}${wakeSceneDirective ? "\n" + wakeSceneDirective : ""}`);
+  const userModelContent = withUserMessageTimestamp(incomingAlreadyInHistory ? null : incomingUserMessage, `${systemContext}${hereaboutsContext}${friendCircleDirective}${widgetDirective}${emotionDirective}\n\n${liveAttentionContext.content}\n${sleepingMessages}${capsuleDelivery?.content || ""}${proactiveDirective}${autonomousMailDirective}${phoneActivityDirective}${sentinelActionRule}${engawaDirective}${nativeAlarmState}${alarmDirective}${calendarDirective}${appControlState}\n${commandFeedbackContext}${desktopContext}\n\n${input}${incrementalFailures.content}${keepsakeDirective}${wakeSceneDirective ? "\n" + wakeSceneDirective : ""}`);
   let cacheSystem = summary ? `${system}\n\n${summary}` : system;
   // When a keepalive has already extended the cache through the exact previous
   // assistant block, reuse that serialized prefix verbatim. Rebuilding it from
@@ -5002,6 +5011,10 @@ const server = createServer(async (req, res) => {
       if (callRequested) startIncomingCallRing(id, invite);
       else await sendProactivePush(id, text);
       return send(res, 200, { ok: true, callRequested });
+    }
+    if (url.pathname === "/v1/hereabouts/status" && req.method === "GET") {
+      if (!pushRequestAuthorized(req)) return send(res, 401, { error: "unauthorized" });
+      return send(res, 200, await hereabouts.status());
     }
     if (url.pathname.startsWith("/v1/icloud-calendar/")) {
       if (!pushRequestAuthorized(req)) return send(res, 401, { error: "unauthorized" });
