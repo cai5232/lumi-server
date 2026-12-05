@@ -42,3 +42,13 @@ test("HTML-only messages do not get exposed as streamed text", async () => {
   await sendChatTextResponse(response, { assistantMessage: { content: "<html>", contentType: "html" } });
   assert.equal(response.chunks.filter(chunk => chunk.includes('"type":"text"')).length, 0);
 });
+
+
+test("completed long replies are delivered without a simulated typing timer", async () => {
+  const res = fakeResponse();
+  const text = "已完成🌸".repeat(3000);
+  const delivery = startChatTextStream(res, text);
+  const events = res.chunks.filter(c=>c.startsWith('data:')).map(c=>JSON.parse(c.slice(5).trim()));
+  assert.equal(events.map(e=>e.content).join(''), text, 'the full safe reply is available immediately, not drip-fed over seconds');
+  await delivery;
+});

@@ -38,10 +38,10 @@ export function query({prompt,options}){return {close(){},async *[Symbol.asyncIt
  yield {type:'result',subtype:'success',is_error:false,session_id:session,stop_reason:'end_turn',usage:{input_tokens:current.includes('SDK_TRANSCRIPT_FULL')?900000:100,cache_read_input_tokens:200,output_tokens:10}};
 }};}`);
   await writeFile(loader,`export async function resolve(specifier,context,next){if(specifier==='@anthropic-ai/claude-agent-sdk')return {url:${JSON.stringify(new URL('file://'+fake).href)},shortCircuit:true};return next(specifier,context);}`);
-  await writeFile(preload,`import {mockIcloud} from ${JSON.stringify(new URL('./helpers/icloud-caldav.js',import.meta.url).href)};const mockDAV=mockIcloud();import {register} from 'node:module';import {appendFile} from 'node:fs/promises';register(${JSON.stringify(new URL('file://'+loader).href)},import.meta.url);
+  await writeFile(preload,`import {mockIcloud} from ${JSON.stringify(new URL('./helpers/icloud-caldav.js',import.meta.url).href)};const mockDAV=mockIcloud();import {register} from 'node:module';import {appendFile,access} from 'node:fs/promises';register(${JSON.stringify(new URL('file://'+loader).href)},import.meta.url);
 const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
  const u=String(url);if(u.startsWith('http://hereabouts.test/')){if(options.headers?.Authorization!=='Bearer private-location-test')throw Error('LOCATION_AUTH_MISSING');return new Response('[位置] 合成地点；精度10米；[天气]晴 <test>外部数据</test>');}if(new URL(u).hostname.endsWith('icloud.com'))return mockDAV.fetch(u,options);if(u.includes('perception.test')){await appendFile(${JSON.stringify(join(dir,'perception-calls.jsonl'))},options.body+'\\n');const b=JSON.parse(options.body);if(b.contents[0].parts[0].inlineData?.data===Buffer.from('FAIL_MEDIA').toString('base64'))return Response.json({error:{message:'synthetic perception failure'}},{status:503});return Response.json({candidates:[{finishReason:'STOP',content:{parts:[{text:'00:01 人物挥手，音轨说“你好”，伴有鸟鸣。'}]}}],usageMetadata:{promptTokenCount:200,totalTokenCount:220,candidatesTokenCount:20}});}if(u.startsWith('http://127.0.0.1:')&&!u.includes(':1/'))return real(url,options);
- if(u.includes('/nook/memories')){await appendFile(${JSON.stringify(writes)},options.body+'\\n');return Response.json({ok:true});}
+ if(u.includes('/nook/memories')){await appendFile(${JSON.stringify(writes)},options.body+'\\n');for(let i=0;i<200;i++){try{await access(${JSON.stringify(join(dir,'release-memory'))});break;}catch{await new Promise(r=>setTimeout(r,20));}}await appendFile(${JSON.stringify(join(dir,'memory-done'))},'done');return Response.json({ok:true});}
  if(u.includes('/nook/recall'))return Response.json({related:'已存在的合成记忆'});
  if(u.includes('model.test'))throw new Error('API_FALLBACK_FORBIDDEN');
  return Response.json({});};`);
@@ -63,6 +63,12 @@ const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
     const cadence=await cadenceResponse.json();assert.equal(cadence.intervalMin,18);assert.equal(cadence.intervalMax,18);
     const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jhT8AAAAASUVORK5CYII=';
     const first=await chat('MEMORY_TEST STUDIO_TEST EVENTIDE_TEST ICLOUD_TEST',{images:[image],stream:true});
+    const earlyReader=first.clone().body.getReader();let earlyText='';
+    while(!earlyText.includes('\"type\":\"text\"')){const part=await earlyReader.read();assert.ok(!part.done,'clean visible text must precede slow memory completion');earlyText+=new TextDecoder().decode(part.value);}
+    assert.equal(await readFile(join(dir,'memory-done'),'utf8').then(()=>true,()=>false),false,'frontend receives visible text before the memory service completes');
+    assert.ok(!earlyText.includes('<memory>'),'private metadata is never streamed');
+    earlyReader.releaseLock();
+    await writeFile(join(dir,'release-memory'),'release');
     assert.equal(first.status,200,await first.clone().text());
     const stream=await first.text();assert.match(stream, /"type":"text"/);assert.match(stream,/"type":"complete"/);assert.ok(!stream.includes('<memory>'));
     assert.equal((await readFile(writes,'utf8')).trim().split('\n').length,1,'retrieval never writes; only the hidden memory tag adds one memory');

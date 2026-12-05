@@ -3394,7 +3394,7 @@ async function callProviderRoute(input, thread) {
   return { provider, model };
 }
 
-async function generateReply({ input, incomingUserMessage, worldBookInput = input, images = [], emojiCatalog = {}, allowSpeech = false, speechProvider = "", speechModel = "", systemPrompt, thread, proactive = false, sentinelActions = null, callMode = false, callHistory = [], provider = "", model = "", customProvider = null, signal = null, desktopCompanion = false, forceDesktopDanmaku = false, wakeSceneTriggers = null, nativeAlarmMessageID = null }) {
+async function generateReply({ input, incomingUserMessage, worldBookInput = input, images = [], emojiCatalog = {}, allowSpeech = false, speechProvider = "", speechModel = "", systemPrompt, thread, proactive = false, sentinelActions = null, callMode = false, callHistory = [], provider = "", model = "", customProvider = null, signal = null, desktopCompanion = false, forceDesktopDanmaku = false, wakeSceneTriggers = null, nativeAlarmMessageID = null, onVisibleText = null }) {
   if (!desktopCompanion) await refreshMurmurState(thread?.id || "default", { online: !proactive });
   const savedModelRoute = thread ? await resolveMurmurRoute(thread.id, thread) : null;
   if (["kimi-harness", "kimi-acp"].includes(savedModelRoute?.customProvider?.runtime)) {
@@ -3922,6 +3922,9 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
   const photoCard = !callMode ? engawaPhotoCard(toolCalls, content) : null;
   const speechText = speechMatch ? stripOptionMarkers(spokenReply(speechMatch[1])) : "";
   if (kimiHarnessConfig.noSleepNagEnabled) assertNoSleepNag([content, photoCard?.htmlContent || htmlBlock?.htmlContent, speechText].filter(Boolean).join("\n"), sleepNagUserText);
+  // Output only fully parsed, privacy-filtered and sleep-hook-validated text.
+  // Memory writes and session bookkeeping still finish before the final receipt.
+  if (onVisibleText) await onVisibleText(extractDialMarker(content).content);
   const alreadyWrittenMemory = toolCalls.some(t => t.name === "memory_write" && t.succeeded && (() => { try { return JSON.parse(t.arguments).content === memoryContent; } catch { return false; } })());
   const memorySaved = alreadyWrittenMemory || (memoryContent ? await writeMemory(memoryContent, thread.id) : false);
   // Preserve the exact provider text for the next request's cache prefix. The
@@ -6757,7 +6760,9 @@ const server = createServer(async (req, res) => {
           }
         }
       }
-      generated = await generateReply({ incomingUserMessage: storedUserMessage, nativeAlarmMessageID: requestId ? id + ":" + requestId : storedUserMessage.id, wakeSceneTriggers: !storedDuringSleep && !wasOptionPick ? [] : null, input: `${storedDuringSleep ? "" : modelMessageContent + widgetContextSuffix}${wasOptionPick ? " " + "[用户点选了你给的选项]" : ""}${calendarInjection}${selectedGalleryMemory}`, worldBookInput: modelMessageContent, images: storedDuringSleep ? [] : images, emojiCatalog: input.emojiCatalog, allowSpeech: Boolean(input.tts?.apiKey && input.tts?.enabled), speechProvider: input.tts?.provider, speechModel: input.tts?.model, systemPrompt: input.systemPrompt, thread: threads[id], provider: selectedProvider, model: selectedModel, customProvider });
+      generated = await generateReply({ onVisibleText: input.stream === true ? async text => {
+        if (!res.headersSent && !res.destroyed) await startChatTextStream(res, text);
+      } : null, incomingUserMessage: storedUserMessage, nativeAlarmMessageID: requestId ? id + ":" + requestId : storedUserMessage.id, wakeSceneTriggers: !storedDuringSleep && !wasOptionPick ? [] : null, input: `${storedDuringSleep ? "" : modelMessageContent + widgetContextSuffix}${wasOptionPick ? " " + "[用户点选了你给的选项]" : ""}${calendarInjection}${selectedGalleryMemory}`, worldBookInput: modelMessageContent, images: storedDuringSleep ? [] : images, emojiCatalog: input.emojiCatalog, allowSpeech: Boolean(input.tts?.apiKey && input.tts?.enabled), speechProvider: input.tts?.provider, speechModel: input.tts?.model, systemPrompt: input.systemPrompt, thread: threads[id], provider: selectedProvider, model: selectedModel, customProvider });
       await markCalendarChangesSeen(calendarContext.change_ids).catch(error => console.warn(`calendar change acknowledgement skipped: ${error.message}`));
       const galleryItems = images.length ? await saveGalleryImages(id, images, { automatic: true, decisions: [generated.galleryCollection] }).catch((error) => { console.warn(`gallery save skipped: ${error.message}`); return []; }) : [];
       if (!storedDuringSleep) storedUserMessage.modelContent = withoutStaleCompactionDirective(generated.userModelContent);
@@ -6792,8 +6797,8 @@ const server = createServer(async (req, res) => {
       keepaliveState.disabledForMessageId = "";
       const dial = extractDialMarker(generated.content);
       const visibleContent = dial.content;
-      // The upstream relay may only support complete JSON replies. Emit the already-cleaned user-facing text in short SSE chunks for a typing effect.
-      if (input.stream === true) await startChatTextStream(res, visibleContent);
+      // Deliver validated text immediately when this path has not streamed it yet.
+      if (input.stream === true && !res.headersSent && !res.destroyed) await startChatTextStream(res, visibleContent);
       const contentType = generated.htmlContent ? (visibleContent ? "mixed" : "html") : "text";
       let speech = null;
       let speechError = null;

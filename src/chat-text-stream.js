@@ -1,6 +1,6 @@
 const sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
 
-export async function startChatTextStream(res, text, { chunkSize = 6, delayMs = 18 } = {}) {
+export async function startChatTextStream(res, text, { chunkSize = 1024, delayMs = 0 } = {}) {
   res.writeHead(200, {
     "content-type": "text/event-stream; charset=utf-8",
     "cache-control": "no-cache, no-transform",
@@ -16,7 +16,7 @@ export async function startChatTextStream(res, text, { chunkSize = 6, delayMs = 
   for (let index = 0; index < graphemes.length; index += chunkSize) {
     const content = graphemes.slice(index, index + chunkSize).join("");
     res.write(`data: ${JSON.stringify({ type: "text", content })}\n\n`);
-    if (index + chunkSize < graphemes.length) await sleep(delayMs);
+    if (delayMs > 0 && index + chunkSize < graphemes.length) await sleep(delayMs);
   }
 }
 
