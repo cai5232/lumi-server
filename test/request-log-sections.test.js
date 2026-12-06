@@ -1,3 +1,4 @@
+import {readableRequestSection} from '../src/readable-request-section.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {mkdtemp,rm} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';
 import {requestLogSections} from '../src/request-log-sections.js';
@@ -34,4 +35,10 @@ test('tag introductions default to exact old bytes; independent edits, conflicts
   store=openTagPrompts(dir);assert.equal((await store.get('voice')).prompt,text);assert.equal((await store.get('voice',true)).prompt,old.prompt);
   assert.equal((await store.get('memory')).prompt,all.memory);
  }finally{await rm(dir,{recursive:true,force:true});}
+});
+
+test('display decodes real newlines, preserves literal escapes and every field without changing stored content',()=>{
+ const raw=JSON.stringify([{message:{role:'user'},content:{type:'text',text:'第一段\n\n第二段\n字面量\\n不转换'},other:'保留未知字段'}]);
+ const shown=readableRequestSection(raw);assert.ok(shown.includes('第一段\n\n第二段'));assert.ok(shown.includes('字面量\\n不转换'));assert.ok(shown.includes('保留未知字段'));assert.ok(shown.includes('角色\nuser'));
+ assert.equal(readableRequestSection(' 已经分好段\n\n原样保留 '),' 已经分好段\n\n原样保留 ');
 });

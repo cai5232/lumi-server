@@ -1,3 +1,4 @@
+import {readableRequestSection} from './readable-request-section.js';
 import {requestLogSections} from './request-log-sections.js';
 import {readFile, writeFile, rename, mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -103,7 +104,8 @@ export function createModelRequestStore(directory) {
     async section(id,sectionID){
       if(!/^(source|response|r[0-9]+-(system|native|history|current|tools|definitions|parameters))$/.test(sectionID))return null;
       const manifest=await this.sections(id);if(!manifest?.sections.some(item=>item.id===sectionID))return null;
-      return {content:await readFile(join(detailPath(id)+'.sections',sectionID+'.txt'),'utf8')};
+      const raw=await readFile(join(detailPath(id)+'.sections',sectionID+'.txt'),'utf8');
+      return {content:manifest.sections.find(item=>item.id===sectionID).structured===false?raw:readableRequestSection(raw)};
     },
     async detail(id) {
       await queue.catch(()=>{}); await load();

@@ -2,7 +2,7 @@ const pretty=value=>JSON.stringify(value,null,2);
 export function requestLogSections(record){
  let input;try{input=JSON.parse(record.requestJSON||'{}');}catch{input={unparsed:record.requestJSON||''};}
  const sections=[];
- const add=(id,title,subtitle,value)=>{if(value===undefined)return;const content=typeof value==='string'?value:pretty(value);if(!content)return;sections.push({id,title,subtitle,content,characters:content.length});};
+ const add=(id,title,subtitle,value)=>{if(value===undefined)return;const content=typeof value==='string'?value:pretty(value);if(!content)return;sections.push({id,title,subtitle,content,structured:typeof value!=='string',characters:content.length});};
  add('source','记录来源','日志的实际记录范围',input.notice||(record.provider==='kimi-harness'?'旧日志：记录的是 SDK 之前的输入，不能还原最终上游内容。':'API 请求正文'));
  const calls=input.source==='sdk_upstream_http'?input.requests:[{body:input.applicationInput||input}];
  for(const [round,call] of calls.entries()){
