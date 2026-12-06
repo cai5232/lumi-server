@@ -1,3 +1,4 @@
+import { nativePromptHooks } from './prompt-modules.js';
 import { harnessEnvironment } from './harness-config.js';
 
 // Replay an existing transcript in memory without persistence. Never append a heartbeat to the real
@@ -26,11 +27,11 @@ export async function warmHarnessSession(config, state, { signal, loadSDK }) {
     q = sdk.query({ prompt: (async function* () { yield { type: 'user', message: { role: 'user', content: 'Cache maintenance only. Reply with a dot. Do not use tools or change any state.' }, parent_tool_use_id: null }; })(), options: {
       cwd: setup.cwd, env, model: config.model, effort: config.effort || 'low', systemPrompt: { type: 'custom', prompt: setup.system, snapshot: false }, title: 'Lumi',
       resume: state.sessionId, persistSession: false,
-      settingSources: ['project'], tools: [], skills: [], permissionMode: 'dontAsk',
+      settingSources: ['project'], tools: setup.promptOptions?.tools || [], skills: setup.promptOptions?.skills || [], permissionMode: 'dontAsk',
       strictMcpConfig: true, mcpServers: { lumi: server }, allowedTools: setup.tools.map(t => `mcp__lumi__${t.name}`),
       abortController: abort, includePartialMessages: true, maxTurns: 1,
-      settings: { autoCompactEnabled: false, idleCompaction: false },
-      hooks: { PreToolUse: [{ hooks: [async () => ({ hookSpecificOutput: {
+      settings: { autoCompactEnabled: false, idleCompaction: false, ...(setup.promptOptions?.settings || {}) },
+      hooks: { ...nativePromptHooks(setup.promptOptions?.hookData), PreToolUse: [{ hooks: [async () => ({ hookSpecificOutput: {
         hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: 'Cache warming has no business permissions.',
       } })] }], PreCompact: [{ hooks: [async () => ({ decision: 'block', reason: 'Cache warming must not compact.' })] }] },
     } });

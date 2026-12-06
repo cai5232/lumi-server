@@ -1,3 +1,4 @@
+import { openPromptModules } from './prompt-modules.js';
 import { createHereabouts, hereaboutsTools } from './hereabouts.js';
 import { createIcloudCalendar, icloudCalendarTools } from './icloud-calendar.js';
 import { createEventideStore, eventideTools } from './eventide.js';
@@ -1417,6 +1418,7 @@ const lubdubInbox = createLubdubInbox({ directory: dataDir,
 });
 const chatPersonaPath = join(dataDir, "chat-persona.json");
 let chatPersonaWrite = Promise.resolve();
+const promptModules = await openPromptModules({directory:join(dataDir,"prompt-modules"),readSystem:readChatPersona,saveSystem:saveChatPersona});
 
 async function readChatPersona() {
   try {
@@ -6257,6 +6259,20 @@ const server = createServer(async (req, res) => {
       const saved = await store.save(input.prompt, input.revision);
       if (!saved) return send(res, 409, { error: "提示词已更新。请重新读取最新版本，再合并你的修改。" });
       return send(res, 200, saved);
+    }
+    if (url.pathname === "/v1/settings/prompt-modules" && req.method === "GET") {
+      res.setHeader("cache-control","no-store");
+      if (!pushRequestAuthorized(req)) return send(res,401,{error:"unauthorized"});
+      return send(res,200,await promptModules.list());
+    }
+    const promptModuleMatch = url.pathname.match(/^\/v1\/settings\/prompt-modules\/(system|outputStyle|claude|rules|skills|hooks|persona)$/);
+    if (promptModuleMatch) {
+      res.setHeader("cache-control","no-store");
+      if (!pushRequestAuthorized(req)) return send(res,401,{error:"unauthorized"});
+      if (req.method === "GET") return send(res,200,await promptModules.get(promptModuleMatch[1]));
+      if (req.method !== "PUT") return send(res,405,{error:"method_not_allowed"});
+      const input=await limitedJSONBody(req,3_600_000);
+      return send(res,200,await promptModules.save(promptModuleMatch[1],input));
     }
     if (url.pathname === "/v1/settings/system-prompt") {
       res.setHeader("cache-control", "no-store");

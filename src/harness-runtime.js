@@ -1,19 +1,14 @@
+import { defaultPromptModules, prepareNativePrompts, readPromptModuleState, promptModulesRevision } from './prompt-modules.js';
 import { createSleepNagGuard } from './no-sleep-nag.js';
 import { sdkToolResponse } from "./tool-media.js";
 import { archiveSnapshot, archiveChanges, archiveChangeBlocks } from './harness-continuity.js';
 import { warmHarnessSession } from './harness-warm.js';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { harnessEnvironment } from './harness-config.js';
 import { createHarnessState, fingerprint } from './harness-state.js';
 import { requestInputTokens } from './context-budget.js';
-
-async function writeRuleSnapshot(path, text) {
-  try { if (await readFile(path, 'utf8') === text) return; }
-  catch (error) { if (error.code !== 'ENOENT') throw error; }
-  await writeFile(path, text, { mode: 0o600 });
-}
 
 export function messageBlocks(message) {
   const blocks = typeof message.content === 'string'
@@ -60,6 +55,8 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
         release = await store.lock(key);
         const state = await store.read(key);
         if (state?.status !== 'ready' || state.diagnostic?.model !== config.model || !state.warmSetup || state.warmDisabled) return { attempted: false, reason: 'no_eligible_session' };
+        const currentPromptRevision = promptModulesRevision(await readPromptModuleState(join(config.root, '..', 'prompt-modules')));
+        if ((state.warmSetup.nativePromptRevision || null) !== currentPromptRevision) return { attempted: false, reason: 'prompt_modules_changed' };
         const last = Math.max(Date.parse(state.diagnostic?.at || '') || 0, state.warmLastAt || 0);
         if (Date.now() - last < (config.keepaliveIntervalMs || 240000)) return { attempted: false, reason: 'not_due' };
         try {
@@ -110,8 +107,11 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
         release = await store.lock(key);
         const sdk = await loadSDK();
         previous = ephemeral ? null : await store.read(key);
-        const system = messages.filter(m => m.role === 'system' || m.role === 'developer').map(m => m.content).join('\n\n');
-        const definition = fingerprint({ system, persona, tools, model: config.model, baseURL: config.baseURL,
+        const rawSystem = messages.filter(m => m.role === 'system' || m.role === 'developer').map(m => m.content).join('\n\n');
+        const cwd = join(config.root, 'workspaces', fingerprint(key));
+        const nativePrompts = await prepareNativePrompts({directory:join(config.root, '..', 'prompt-modules'),cwd,system:rawSystem,persona,modules:['chat','wake'].includes(scope)?undefined:defaultPromptModules()});
+        const system = nativePrompts.system;
+        const definition = fingerprint({ system, persona: nativePrompts.systemEnabled ? persona : '', tools, ...(nativePrompts.revision ? {nativePromptRevision:nativePrompts.revision} : {}), model: config.model, baseURL: config.baseURL,
           credential: fingerprint(config.key), contextTokens: config.contextTokens, effort, sdk: '0.3.330', policy: 'lumi-managed-compaction-v1' });
         const windowChanged = Boolean(previous && compactedAt && (
           Object.hasOwn(previous, 'compactedAt') ? previous.compactedAt !== compactedAt :
@@ -124,18 +124,16 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
         const mode = resume ? 'resume' : windowChanged ? 'rebuild' : 'new';
         const sessionReason = resume ? (changes.length ? 'archive_synced' : definitionChanged ? 'definition_updated_in_place' : 'continued_session') :
           windowChanged ? 'application_compaction' : ephemeral ? 'ephemeral_scope' : 'first_session';
-        const cwd = join(config.root, 'workspaces', fingerprint(key));
         await mkdir(join(cwd, 'prompts'), { recursive: true });
         await mkdir(env.CLAUDE_CONFIG_DIR, { recursive: true });
         // This is a rule snapshot only, never a second memory database. The
         // effective editable persona also remains at system priority.
-        await writeRuleSnapshot(join(cwd, 'CLAUDE.md'), '@prompts/effective-persona.md\n');
-        await writeRuleSnapshot(join(cwd, 'prompts/effective-persona.md'), persona || system);
+        // prepareNativePrompts preserves these exact legacy bytes when modules are off.
         const input = resume ? [...archiveChangeBlocks(changes), ...messageBlocks(messages.at(-1))] : reconstructInput(messages);
         // Project instructions are also injected by the CLI. Count that copy,
         // and use measured transcript usage when resuming a long session.
         const constructedEstimate = requestInputTokens({ system, messages: [{ role: 'user', content: input }], tools }) +
-          requestInputTokens({ system: persona || system }) + 1024;
+          requestInputTokens({ system: nativePrompts.legacyText }) + 1024 + nativePrompts.extraTokens;
         const measured = previous?.diagnostic?.lastUsage || {};
         const resumeEstimate = resume ? Number(measured.input_tokens || 0) + Number(measured.cache_read_input_tokens || 0) +
           Number(measured.cache_creation_input_tokens || 0) + Number(measured.output_tokens || 0) +
@@ -168,19 +166,19 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
         let lastMessageId, sessionId, result, text = '', thinking = '', hadTextDelta = false;
         let compacted = false, lastAssistantText = '', finalGuardText = '';
         const assistantSegments = [];
-        const forbiddenTool = async input => !sleepGuard?.rewrites && allowed.includes(input.tool_name)
+        const forbiddenTool = async input => !sleepGuard?.rewrites && (allowed.includes(input.tool_name) || (input.tool_name === 'Skill' && nativePrompts.promptOptions.skills.includes(input.tool_input?.skill)))
           ? {} : { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: sleepGuard?.rewrites ? 'Only rewrite the reply; do not repeat completed tool actions.' : 'Only registered Lumi business tools are allowed' } };
         const compactionBlocked = async () => {
           onEvent({ type: 'compaction', status: 'application_managed' });
           return { decision: 'block', reason: 'Lumi owns emotional summaries and exact recent turns; compact at application turn boundaries.' };
         };
         q = sdk.query({ prompt: (async function* () { yield { type: 'user', message: { role: 'user', content: input }, parent_tool_use_id: null }; })(), options: {
-          cwd, env, model: config.model, effort, title: 'Lumi', systemPrompt: { type: 'custom', prompt: system, snapshot: false }, settingSources: ['project'], tools: [], skills: [],
+          cwd, env, model: config.model, effort, title: 'Lumi', systemPrompt: { type: 'custom', prompt: system, snapshot: false }, settingSources: ['project'], tools: nativePrompts.promptOptions.tools, skills: nativePrompts.promptOptions.skills,
           allowedTools: allowed, strictMcpConfig: true, mcpServers: { lumi: server }, permissionMode: 'dontAsk',
           includePartialMessages: true, maxTurns: config.maxTurns, abortController: abort,
           stderr: chunk => { stderr = (stderr + chunk).slice(-2000); },
-          settings: { autoCompactEnabled: false, idleCompaction: false },
-          hooks: { ...(sleepGuard ? { Stop: [{ hooks: [input => sleepGuard.stop(input)] }] } : {}), PreToolUse: [{ hooks: [forbiddenTool] }], PreCompact: [{ hooks: [compactionBlocked] }],
+          settings: { autoCompactEnabled: false, idleCompaction: false, ...nativePrompts.promptOptions.settings },
+          hooks: { ...nativePrompts.hooks, ...(sleepGuard ? { Stop: [{ hooks: [input => sleepGuard.stop(input)] }] } : {}), PreToolUse: [{ hooks: [forbiddenTool] }], PreCompact: [{ hooks: [compactionBlocked] }],
             PostCompact: [{ hooks: [async () => { compacted = true; return {}; }] }] },
           ...(resume ? { resume } : {}),
         } });
@@ -240,6 +238,7 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
         const lastUsage = usageById.get(lastMessageId) || [...usageById.values()].at(-1) || result.usage || {};
         onUsage(lastUsage);
         const diagnostic = { runtime: 'kimi-harness', mode, scope, ephemeral, sessionReason, definitionChanged, archiveChangeCount: changes.length, effort, model: config.model, sessionId, at: new Date().toISOString(),
+          ...(nativePrompts.revision ? {promptModules:{sdkVersion:'0.3.330',enabled:nativePrompts.active,revision:nativePrompts.revision}} : {}),
           ...(sleepGuard ? { noSleepNag: sleepGuard.diagnostic() } : {}),
           usage: result.usage || {}, lastUsage, calls: usageById.size, textStreamed: hadTextDelta && !sleepGuard, textBufferedForGuard: Boolean(sleepGuard),
           contextTokens: config.contextTokens, maxOutputTokens: effectiveMaxOutputTokens, cacheTTL: 'provider_default_unverified', requestedCacheTTL: config.cacheTTL || '1h', costUSD: null };
@@ -254,7 +253,7 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
           if (thinking) onEvent({ type: 'thinking', content: thinking });
         }
         diagnostics.set(threadId, diagnostic);
-        if (!ephemeral) await store.write(key, { ...currentState, status: 'generated', sessionId, diagnostic, warmSetup: { system, tools, cwd } });
+        if (!ephemeral) await store.write(key, { ...currentState, status: 'generated', sessionId, diagnostic, warmSetup: { system, tools, cwd, ...(nativePrompts.revision ? {nativePromptRevision:nativePrompts.revision,promptOptions:nativePrompts.promptOptions} : {}) } });
         onEvent({ type: 'done', ...diagnostic });
         return { content: text.trim(), thinking, usage: result.usage || lastUsage, lastUsage, diagnostic,
           receipt: ephemeral ? null : { key, runId }, finishReason: result.stop_reason || 'end_turn' };

@@ -103,6 +103,17 @@ const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
     assert.ok(firstCalls[0].registered.includes('memory_search'));
     assert.ok(!firstCalls[0].registered.includes('memory_write') && !firstCalls[0].registered.includes('memory_update'));
     const originalPersona = await (await fetch(base+'/v1/settings/system-prompt',{headers})).json();
+    assert.equal((await fetch(base+'/v1/settings/prompt-modules')).status,401);
+    const promptModules=await (await fetch(base+'/v1/settings/prompt-modules',{headers})).json();
+    assert.equal(promptModules.sdkVersion,'0.3.330');assert.equal(promptModules.modules.length,7);
+    assert.equal(promptModules.modules.find(m=>m.id==='system').content,originalPersona.prompt);
+    assert.ok(promptModules.modules.filter(m=>m.id!=='system').every(m=>!m.enabled&&m.content===''));
+    const rules=promptModules.modules.find(m=>m.id==='rules');
+    const draftResponse=await fetch(base+'/v1/settings/prompt-modules/rules',{method:'PUT',headers,body:JSON.stringify({...rules,content:' 测试草稿\r\n '})});
+    assert.equal(draftResponse.status,200);const draft=await draftResponse.json();assert.equal(draft.content,' 测试草稿\r\n ');assert.equal(draft.enabled,false);
+    assert.equal((await fetch(base+'/v1/settings/prompt-modules/rules',{method:'PUT',headers,body:JSON.stringify(rules)})).status,409);
+    assert.equal((await calls()).length,1,'settings do not trigger model requests');
+    assert.equal(await readFile(join(dir,'prompt-modules/original-system-prompt.txt'),'utf8'),originalPersona.prompt);
     const editedPersona = originalPersona.prompt + '\n用户编辑入口测试标记';
     assert.equal((await fetch(base+'/v1/settings/system-prompt',{method:'PUT',headers,body:JSON.stringify({prompt:editedPersona,revision:originalPersona.revision})})).status,200);
     const wakeBefore = await (await fetch(base+'/v1/settings/autonomy-prompt',{headers})).json();

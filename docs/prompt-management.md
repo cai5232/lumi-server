@@ -1,0 +1,38 @@
+# 提示词管理（SDK 0.3.330）
+
+实现基于仓库锁定和线上使用的 `@anthropic-ai/claude-agent-sdk@0.3.330`，不升级 SDK。入口：iOS 设置 → 提示词管理。仅对 CC Harness 的正常聊天和自主唤醒生效；API 直连及辅助摘要请求不改动。
+
+| 分类 | 实际机制 | 加载时机 |
+| --- | --- | --- |
+| System Prompt | `options.systemPrompt={type:'custom',prompt,snapshot:false}`；原有完整可编辑原文 | 下次 query，包括原 session 的 resume |
+| Output Styles | `.claude/output-styles/lumi-managed-style.md` + `settings.outputStyle` | 下次 SDK 进程启动/恢复；0.3.330 实测为 messages 中的附加指令上下文 |
+| CLAUDE.md | 根 CLAUDE.md 原生 `@` 导入独立 `prompts/lumi-user-claude.md` | `settingSources:['project']` 启动/恢复加载；messages 原生提醒 |
+| Rules | `.claude/rules/lumi-managed.md` | 启动/恢复；支持正文中原生 paths frontmatter，路径规则需对应文件访问才可能触发 |
+| Skills | `.claude/skills/lumi-managed/SKILL.md` + `options.skills` + 原生 `Skill` 工具 | 元数据启动加载，正文在模型调用 Skill 时加载 |
+| Hooks | 原生 `options.hooks` 的 `hookSpecificOutput.additionalContext` | 所选 UserPromptSubmit / SessionStart / PostToolUse 事件 |
+| Persona | 非原生分类；通过原生 UserPromptSubmit Hook 注入自定义文本模块 | 每个用户提交轮次，包括自主唤醒 |
+
+Hooks 入口管理文字，不运行用户 Shell/JS。Skills 此版本提供单个独立技能，前端分别编辑名称、描述和正文；后端生成 frontmatter，拒绝内联 Shell 预处理，不开放 Read/Bash，只允许调用配置的技能。SDK 既有工具、Stop、PreToolUse、PreCompact、PostCompact 保护仍保留。技能的文件/脚本依赖不在本入口范围内。
+
+## 原文、持久化与生效
+
+现有 `chat-persona.json` 仍为 System Prompt 正文唯一来源，原系统提示词未拆分、删改、迁移到其他分类。已有完整 `prompts/effective-persona.md` 快照保持原样。首次初始化额外保存逐字原文至 `/data/prompt-modules/original-system-prompt.txt`，只创建一次。新增模块保存在同目录 `modules.json`；文件权限 0600，目录 0700。模块独立版本哈希校验，旧版本保存返回 409；已认证的配置 API 禁止 HTTP 缓存，旧系统提示词 API 保留兼容。
+
+新增分类默认关闭且内容为空，System Prompt 保持启用；关闭保留草稿。仅在点击保存后更改服务器状态。配置保存不发模型请求、不碰会话和历史文件。下次对应 query 在锁内生成原生文件，只改发生变化的自有文件，不更新未变文件的时间戳，不读取全局用户配置。关闭 System 仅停止其可编辑部分的后续注入，原有系统功能协议继续保留。
+
+原有同一 session 恢复机制不变；仅既有应用压缩机制可以换窗。关闭模块不能抹掉已进入历史的指令，意图修改静态指令后相关缓存前缀可能重新建立。全部新模块关闭时 system、tools、skills、设置及旧 CLAUDE.md 字节保持原有行为；关闭模块的草稿修改不改变有效配置哈希。保温发现有效配置已变时跳过旧快照，等下一次正常请求应用新配置，不增加额外收费请求。
+
+## 验证
+
+`node scripts/probe-native-prompts.mjs` 使用真实安装的 SDK、隔离临时工作区及本地 Anthropic 模拟服务，禁止非必要流量，使用无效测试 Key，不接真实供应商。验证 System、Output Styles、CLAUDE.md、Rules、Hook 的实际线上请求位置、Skill 元数据及按需正文。更改 Rules 后 resume 同一个 session，验证新规则加载，最终清除测试工作区。
+
+`node --test test/prompt-modules.test.js test/harness-runtime.test.js test/harness-wake-cache-flow.test.js test/harness-chat-flow.test.js test/manual-context-compaction.test.js test/prompt-files.test.js` 覆盖原文逐字保留、独立保存与冲突、默认前缀不变、原生文件、启停、权限、辅助作用域隔离、配置 API，以及现有聊天/记忆/MCP/压缩/唤醒回归。不以模拟 token 数字声称真实供应商缓存命中；线上不发送付费测试请求。
+
+## 官方资料
+
+- https://code.claude.com/docs/en/agent-sdk/modifying-system-prompts
+- https://code.claude.com/docs/en/output-styles
+- https://code.claude.com/docs/en/agent-sdk/skills
+- https://code.claude.com/docs/en/memory
+
+这些文档会持续更新；本实现优先依据已安装 0.3.330 的 SDK 类型和隔离实测，而不是把新版本能力当成当前版本已有能力。
