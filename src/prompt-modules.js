@@ -7,7 +7,7 @@ export const promptModuleCatalog=[
  {id:'outputStyle',title:'Output Styles',native:true,injection:'.claude/output-styles/lumi-managed-style.md + settings.outputStyle',timing:'下一次 SDK 进程启动 / 恢复时加载',hint:'编辑输出风格正文，由 SDK 原生加载为附加指令上下文；当前版本的线上消息结构中不属于 system 字段。'},
  {id:'claude',title:'CLAUDE.md',native:true,injection:'CLAUDE.md → @prompts/lumi-user-claude.md',timing:'settingSources:[project]；下一次 SDK 启动 / 恢复时加载',hint:'原有完整人设快照保留。此分类仅新增独立文件，正文不会自动从系统提示词搬过来。'},
  {id:'rules',title:'Rules',native:true,injection:'.claude/rules/lumi-managed.md',timing:'下一次 SDK 启动 / 恢复时原生加载',hint:'默认无 paths 条件；可写入原生 paths frontmatter。本聊天环境不开放文件工具，带路径条件的规则可能不会触发。'},
- {id:'skills',title:'Skills',native:true,injection:'.claude/skills/lumi-managed/SKILL.md + options.skills + Skill 工具',timing:'启动时加载名称和描述；模型调用 Skill 时按需加载正文',hint:'正文为 SKILL.md 的指令部分，名称和描述单独填写。只开放此技能，不开放 Bash / Read 等文件或命令工具。'},
+ {id:'skills',title:'Skills',native:true,injection:'.claude/skills/<名称>/SKILL.md + options.skills + Skill 工具',timing:'启动时加载名称和描述；模型调用 Skill 时按需加载正文',hint:'正文为 SKILL.md 的指令部分，名称和描述单独填写。只开放此技能，不开放 Bash / Read 等文件或命令工具。'},
  {id:'hooks',title:'Hooks',native:true,injection:'options.hooks[event] → hookSpecificOutput.additionalContext',timing:'由所选 SDK 事件触发；不会运行用户脚本',hint:'支持 UserPromptSubmit、SessionStart 和 PostToolUse。只注入这里写的文字，已有保护 Hooks 保留。'},
  {id:'persona',title:'Persona',native:false,injection:'自定义模块 → UserPromptSubmit.additionalContext',timing:'每次正常聊天 / 自主唤醒提交用户轮次时',hint:'不是 SDK 原生 Persona 字段。通过原生 UserPromptSubmit Hook 注入，不冒充系统提示词或记忆库。'}
 ];
@@ -62,7 +62,12 @@ export async function prepareNativePrompts({directory,cwd,system,persona,modules
  if(!modules.system.enabled){const prefix=rawPersona+CHAT_PROMPT_SEPARATOR;if(effectiveSystem.startsWith(prefix))effectiveSystem=effectiveSystem.slice(prefix.length);else if(effectiveSystem===rawPersona)effectiveSystem='';else throw error('系统提示词边界不一致，未修改原文或会话。',409);}
  const legacy=modules.system.enabled?(persona||system):'';
  const active=id=>modules[id].enabled&&Boolean(modules[id].content.trim());
- const files={claude:join(cwd,'prompts/lumi-user-claude.md'),rules:join(cwd,'.claude/rules/lumi-managed.md'),outputStyle:join(cwd,'.claude/output-styles/lumi-managed-style.md'),skills:join(cwd,'.claude/skills/lumi-managed/SKILL.md')};
+ const skillName=modules.skills.name;
+ if(!/^lumi-[a-z0-9-]{1,55}$/.test(skillName))throw error('无效的技能名称');
+ const skillMarker=join(cwd,'prompts/managed-skill-name.txt');
+ let previousSkill;try{previousSkill=await readFile(skillMarker,'utf8');}catch(e){if(e.code!=='ENOENT')throw e;}
+ if(previousSkill&&/^lumi-[a-z0-9-]{1,55}$/.test(previousSkill)&&(!active('skills')||previousSkill!==skillName))await removeOwned(join(cwd,'.claude/skills',previousSkill,'SKILL.md'));
+ const files={claude:join(cwd,'prompts/lumi-user-claude.md'),rules:join(cwd,'.claude/rules/lumi-managed.md'),outputStyle:join(cwd,'.claude/output-styles/lumi-managed-style.md'),skills:join(cwd,'.claude/skills',skillName,'SKILL.md')};
  await ownedFile(join(cwd,'prompts/effective-persona.md'),legacy);
  await ownedFile(join(cwd,'CLAUDE.md'),'@prompts/effective-persona.md\n'+(active('claude')?'@prompts/lumi-user-claude.md\n':''));
  for(const id of Object.keys(files)){
@@ -72,6 +77,7 @@ export async function prepareNativePrompts({directory,cwd,system,persona,modules
   if(id==='skills')text='---\nname: '+JSON.stringify(modules.skills.name)+'\ndescription: '+JSON.stringify(modules.skills.description)+'\n---\n'+text;
   await ownedFile(files[id],text);
  }
+ await ownedFile(skillMarker,active('skills')?skillName:'');
  const hookData={};
  if(active('persona'))hookData.UserPromptSubmit=[`<lumi_persona source="user-configured">\n${modules.persona.content}\n</lumi_persona>`];
  if(active('hooks'))(hookData[modules.hooks.event]??=[]).push(modules.hooks.content);

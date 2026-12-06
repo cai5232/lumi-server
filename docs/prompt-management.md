@@ -8,11 +8,11 @@
 | Output Styles | `.claude/output-styles/lumi-managed-style.md` + `settings.outputStyle` | 下次 SDK 进程启动/恢复；0.3.330 实测为 messages 中的附加指令上下文 |
 | CLAUDE.md | 根 CLAUDE.md 原生 `@` 导入独立 `prompts/lumi-user-claude.md` | `settingSources:['project']` 启动/恢复加载；messages 原生提醒 |
 | Rules | `.claude/rules/lumi-managed.md` | 启动/恢复；支持正文中原生 paths frontmatter，路径规则需对应文件访问才可能触发 |
-| Skills | `.claude/skills/lumi-managed/SKILL.md` + `options.skills` + 原生 `Skill` 工具 | 元数据启动加载，正文在模型调用 Skill 时加载 |
+| Skills | `.claude/skills/<名称>/SKILL.md` + `options.skills` + 原生 `Skill` 工具 | 元数据启动加载，正文在模型调用 Skill 时加载 |
 | Hooks | 原生 `options.hooks` 的 `hookSpecificOutput.additionalContext` | 所选 UserPromptSubmit / SessionStart / PostToolUse 事件 |
 | Persona | 非原生分类；通过原生 UserPromptSubmit Hook 注入自定义文本模块 | 每个用户提交轮次，包括自主唤醒 |
 
-Hooks 入口管理文字，不运行用户 Shell/JS。Skills 此版本提供单个独立技能，前端分别编辑名称、描述和正文；后端生成 frontmatter，拒绝内联 Shell 预处理，不开放 Read/Bash，只允许调用配置的技能。SDK 既有工具、Stop、PreToolUse、PreCompact、PostCompact 保护仍保留。技能的文件/脚本依赖不在本入口范围内。
+Hooks 入口管理文字，不运行用户 Shell/JS。Skills 此版本提供单个独立技能，前端分别编辑名称、描述和正文；后端生成 frontmatter，拒绝内联 Shell 预处理，不开放 Read/Bash，只允许调用配置的技能。SDK 0.3.330 实测要求技能目录与调用名称一致；重命名时只移除本模块上次生成的技能文件。SDK 既有工具、Stop、PreToolUse、PreCompact、PostCompact 保护仍保留。技能的文件/脚本依赖不在本入口范围内。
 
 ## 原文、持久化与生效
 

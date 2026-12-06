@@ -42,8 +42,11 @@ test('native owned files, exact bodies, hooks, toggles and unchanged default pre
   assert.deepEqual(active.promptOptions.settings,{outputStyle:'lumi-managed-style'});
   assert.equal(await readFile(join(cwd,'prompts/lumi-user-claude.md'),'utf8'),modules.claude.content);
   assert.equal(await readFile(join(cwd,'.claude/rules/lumi-managed.md'),'utf8'),modules.rules.content);
-  assert.ok((await readFile(join(cwd,'.claude/skills/lumi-managed/SKILL.md'),'utf8')).endsWith(modules.skills.content));
+  assert.ok((await readFile(join(cwd,'.claude/skills/lumi-user/SKILL.md'),'utf8')).endsWith(modules.skills.content));
   const hook=await active.hooks.UserPromptSubmit[0].hooks[0]({});assert.match(hook.hookSpecificOutput.additionalContext,/persona正文/);assert.match(hook.hookSpecificOutput.additionalContext,/hooks正文/);
+  modules.skills.name='lumi-renamed';await prepare();
+  await assert.rejects(readFile(join(cwd,'.claude/skills/lumi-user/SKILL.md')),e=>e.code==='ENOENT');
+  assert.ok((await readFile(join(cwd,'.claude/skills/lumi-renamed/SKILL.md'),'utf8')).endsWith(modules.skills.content));
   await writeFile(join(cwd,'.claude/rules/other.md'),'unowned');
   for(const id of ['claude','rules','outputStyle','skills','hooks','persona'])modules[id].enabled=false;
   modules.system.enabled=false;const disabled=await prepare();assert.equal(disabled.system,'功能协议');
