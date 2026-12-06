@@ -1,3 +1,4 @@
+import {requestLogSections} from './request-log-sections.js';
 import {readFile, writeFile, rename, mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {createHash, randomUUID} from 'node:crypto';
@@ -37,6 +38,14 @@ export function createModelRequestStore(directory) {
     else recent.delete(id);
   }
   const detailPath = id => join(detailDirectory, createHash('sha256').update(String(id)).digest('hex') + '.json');
+  async function sectionFiles(record){
+    const sections=requestLogSections(record),base=detailPath(record.id)+'.sections';
+    await mkdir(base,{recursive:true});
+    for(const section of sections)await writeFile(join(base,section.id+'.txt'),section.content,{mode:0o600});
+    const manifest={sections:sections.map(({content,...item})=>item)};
+    const temporary=base+'.'+randomUUID()+'.tmp';await writeFile(temporary,JSON.stringify(manifest),{mode:0o600});await rename(temporary,base+'.json');
+    return manifest;
+  }
   const metadata = ({requestJSON,responseJSON,...record}) => record;
   async function load() {
     if (entries) return;
@@ -60,6 +69,7 @@ export function createModelRequestStore(directory) {
         await load(); await mkdir(detailDirectory,{recursive:true});
         const detail = detailPath(record.id), temporaryDetail = detail+'.'+randomUUID()+'.tmp';
         await writeFile(temporaryDetail,JSON.stringify(record),{mode:0o600}); await rename(temporaryDetail,detail);
+        await sectionFiles(record);
         const cutoff = Date.now()-100*24*60*60*1000;
         const next=[...entries, {...metadata(record), detailStored:true}].filter(item=>Date.parse(item.createdAt)>=cutoff).slice(-20000);
         const temporaryIndex=indexPath+'.'+randomUUID()+'.tmp';
@@ -84,6 +94,16 @@ export function createModelRequestStore(directory) {
       const ids=new Set(tail.map(item=>item.id));
       for(const id of recent.keys())if(!ids.has(id))recent.delete(id);
       return entries.map(item=>ids.has(item.id)?{...item,...loaded.get(item.id)}:item);
+    },
+    async sections(id){
+      await queue.catch(()=>{});await load();if(!entries.some(item=>item.id===id))return null;
+      try{return JSON.parse(await readFile(detailPath(id)+'.sections.json','utf8'));}
+      catch(error){if(error.code!=='ENOENT')throw error;const record=await this.detail(id);return record?sectionFiles(record):null;}
+    },
+    async section(id,sectionID){
+      if(!/^(source|response|r[0-9]+-(system|native|history|current|tools|definitions|parameters))$/.test(sectionID))return null;
+      const manifest=await this.sections(id);if(!manifest?.sections.some(item=>item.id===sectionID))return null;
+      return {content:await readFile(join(detailPath(id)+'.sections',sectionID+'.txt'),'utf8')};
     },
     async detail(id) {
       await queue.catch(()=>{}); await load();

@@ -1,0 +1,37 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';
+import {requestLogSections} from '../src/request-log-sections.js';
+import {createModelRequestStore} from '../src/model-request-store.js';
+import {openTagPrompts} from '../src/tag-prompts.js';import {CHAT_FEATURE_PROMPT} from '../src/chat-system-prompt.js';import {promptText} from '../src/prompt-files.js';
+
+test('all final fields and message blocks are retained in independently readable categories',()=>{
+ const body={system:[{type:'text',text:'SYSTEM'}],model:'model',cache_control:{type:'ephemeral'},tools:[{name:'tool'}],messages:[{role:'user',content:[{type:'text',text:'<system-reminder>CLAUDE RULES STYLE HOOK</system-reminder>'},{type:'text',text:'HISTORY'}]},{role:'assistant',content:[{type:'thinking',thinking:'THOUGHT'},{type:'tool_use',id:'t',name:'tool',input:{q:'FULL'}}]},{role:'user',content:[{type:'tool_result',tool_use_id:'t',content:'RESULT'},{type:'text',text:'CURRENT'}]}]};
+ const sections=requestLogSections({requestJSON:JSON.stringify({source:'sdk_upstream_http',requests:[{body,status:200}]}),responseJSON:'{"content":"REPLY"}'});
+ const all=sections.map(s=>s.content).join('\n');for(const marker of ['SYSTEM','CLAUDE RULES STYLE HOOK','HISTORY','THOUGHT','FULL','RESULT','CURRENT','ephemeral','REPLY'])assert.ok(all.includes(marker),marker);
+ assert.ok(sections.find(s=>s.id==='r1-native').content.includes('HOOK'));
+ assert.ok(sections.find(s=>s.id==='r1-current').content.includes('CURRENT'));
+ const blocks=sections.filter(s=>['r1-native','r1-current','r1-history','r1-tools'].includes(s.id)).flatMap(s=>JSON.parse(s.content));
+ assert.equal(blocks.length,6);for(const item of blocks)assert.deepEqual(item.content,body.messages[item.messageIndex].content[item.blockIndex]);
+});
+test('manifest excludes large text; expanding one category reads its complete persisted text',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'lumi-lazy-sections-'));
+ try{
+  const text='上下文'.repeat(500000),store=createModelRequestStore(dir);
+  await store.append({id:'one',createdAt:new Date().toISOString(),requestJSON:JSON.stringify({source:'sdk_upstream_http',requests:[{body:{system:text,messages:[{role:'user',content:'现在'}]}}]}),responseJSON:'{}'});
+  const manifest=await store.sections('one');assert.ok(JSON.stringify(manifest).length<3000);
+  assert.equal((await store.section('one','r1-system')).content,text);
+  assert.equal(await store.section('one','../../escape'),null);assert.equal(await store.sections('missing'),null);
+ }finally{await rm(dir,{recursive:true,force:true});}
+});
+test('tag introductions default to exact old bytes; independent edits, conflicts, original reset and persistence',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'lumi-tag-prompts-'));
+ try{
+  let store=openTagPrompts(dir);let all=await store.all();
+  assert.equal(['memory','voice','emotion','gallery','tools','monologue'].map(id=>all[id]).join(''),CHAT_FEATURE_PROMPT);
+  for(let i=1;i<=8;i++)assert.equal(all['rules-0'+i],promptText('rules-0'+i));
+  const old=await store.get('voice'),text=' 我的说明\r\n ';
+  await store.save('voice',{prompt:text,revision:old.revision});assert.equal(await store.save('voice',{prompt:'stale',revision:old.revision}),null);
+  store=openTagPrompts(dir);assert.equal((await store.get('voice')).prompt,text);assert.equal((await store.get('voice',true)).prompt,old.prompt);
+  assert.equal((await store.get('memory')).prompt,all.memory);
+ }finally{await rm(dir,{recursive:true,force:true});}
+});

@@ -1,3 +1,4 @@
+import {openTagPrompts} from './tag-prompts.js';
 import {harnessCapturedRequestJSON} from './harness-request-capture.js';
 import { openPromptModules } from './prompt-modules.js';
 import { createHereabouts, hereaboutsTools } from './hereabouts.js';
@@ -1419,6 +1420,7 @@ const lubdubInbox = createLubdubInbox({ directory: dataDir,
 });
 const chatPersonaPath = join(dataDir, "chat-persona.json");
 let chatPersonaWrite = Promise.resolve();
+const tagPrompts=openTagPrompts(dataDir);
 const promptModules = await openPromptModules({directory:join(dataDir,"prompt-modules"),readSystem:readChatPersona,saveSystem:saveChatPersona});
 
 async function readChatPersona() {
@@ -3417,11 +3419,12 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
   // stable prefix can read the same cache as the chat that led to them. The
   // nudge-specific instruction is placed in the changing user suffix below.
   const persona = await readChatPersona();
-  let system = CHAT_FEATURE_PROMPT;
+  const tagTexts=await tagPrompts.all();
+  let system = ["memory","voice","emotion","gallery","tools","monologue"].map(id=>tagTexts[id]).join('');
   // Keep the voice rule bytes stable across chat/wake and TTS on/off.
   // Per-turn speech_enabled in the user suffix still gates speech generation.
   const mailSettings = await mcpClientStore.read();
-  system += promptText("rules-01");
+  system += tagTexts["rules-01"];
   const mailToolsAvailable = !callMode && Boolean(thread?.id) &&
     mailMcpConfiguredFor(provider, model || thread?.cacheModel || "", customProvider, mailSettings.mailEnabled !== false);
   if (!mailToolsAvailable) {
@@ -3436,15 +3439,15 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
   }
   // Apply feature and mode adjustments before attaching the editable text.
   if (!callMode && !desktopCompanion) {
-    system += "\n\n" + companionThoughtPrompt;
-    system += "\n\n【收藏泡泡】" + KEEPSAKE_INSTRUCTIONS;
-    system += promptText("rules-02");
-    system += promptText("rules-03");
-    system += promptText("rules-04");
-    system += promptText("rules-05");
-    system += promptText("rules-06");
-    system += promptText("rules-07");
-    system += promptText("rules-08");
+    system += "\n\n" + tagTexts["companion-thought"];
+    system += "\n\n【收藏泡泡】" + tagTexts.keepsake;
+    system += tagTexts["rules-02"];
+    system += tagTexts["rules-03"];
+    system += tagTexts["rules-04"];
+    system += tagTexts["rules-05"];
+    system += tagTexts["rules-06"];
+    system += tagTexts["rules-07"];
+    system += tagTexts["rules-08"];
   }
   system = persona + CHAT_PROMPT_SEPARATOR + system;
   const summaryText = thread.contextSummary;
@@ -4853,6 +4856,12 @@ const server = createServer(async (req, res) => {
       }
       return send(res, 405, { error: "method_not_allowed" });
     }
+    const requestSectionMatch=url.pathname.match(/^\/v1\/usage\/requests\/([^/]+)\/sections(?:\/([^/]+))?$/);
+    if(req.method==='GET'&&requestSectionMatch){
+      if(!pushRequestAuthorized(req))return send(res,401,{error:'unauthorized'});
+      const result=requestSectionMatch[2]?await modelRequestStore.section(decodeURIComponent(requestSectionMatch[1]),decodeURIComponent(requestSectionMatch[2])):await modelRequestStore.sections(decodeURIComponent(requestSectionMatch[1]));
+      return result?send(res,200,result):send(res,404,{error:'not_found'});
+    }
     const modelRequestDetailMatch = url.pathname.match(/^\/v1\/usage\/requests\/([^/]+)$/);
     if (req.method === "GET" && modelRequestDetailMatch) {
       if (!pushRequestAuthorized(req)) return send(res, 401, { error: "unauthorized" });
@@ -6260,6 +6269,17 @@ const server = createServer(async (req, res) => {
       const saved = await store.save(input.prompt, input.revision);
       if (!saved) return send(res, 409, { error: "提示词已更新。请重新读取最新版本，再合并你的修改。" });
       return send(res, 200, saved);
+    }
+    const tagPromptMatch=url.pathname.match(/^\/v1\/settings\/tag-prompts(?:\/([a-z0-9-]+))?$/);
+    if(tagPromptMatch){
+      if(!pushRequestAuthorized(req))return send(res,401,{error:'unauthorized'});
+      res.setHeader('cache-control','no-store');
+      const id=tagPromptMatch[1];
+      if(!id&&req.method==='GET')return send(res,200,{items:tagPrompts.list()});
+      if(!id||!tagPrompts.list().some(m=>m.id===id))return send(res,404,{error:'not_found'});
+      if(req.method==='GET')return send(res,200,await tagPrompts.get(id,url.searchParams.get('original')==='1'));
+      if(req.method==='PUT'){const result=await tagPrompts.save(id,await limitedJSONBody(req,1_200_000));return result?send(res,200,result):send(res,409,{error:'说明已被更新，请重新读取后再保存。'});}
+      return send(res,405,{error:'method_not_allowed'});
     }
     if (url.pathname === "/v1/settings/prompt-modules" && req.method === "GET") {
       res.setHeader("cache-control","no-store");
