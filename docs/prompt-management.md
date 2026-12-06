@@ -36,3 +36,11 @@ Hooks 入口管理文字，不运行用户 Shell/JS。Skills 此版本提供单�
 - https://code.claude.com/docs/en/memory
 
 这些文档会持续更新；本实现优先依据已安装 0.3.330 的 SDK 类型和隔离实测，而不是把新版本能力当成当前版本已有能力。
+
+## 最终请求日志
+
+SDK HTTP 请求在本地回环接口处捕获，由后端按固定的原上游地址逐字节转发。认证信息只用于转发，不记录认证头；现有图片二进制省略规则继续生效。真实 SDK 在完成原生指令组装后才经过此出口，所以日志正文包含 SDK 实际生成的 system/messages/tools/cache_control 等字段。单次聊天的工具续轮、SDK 重试分别记录顺序、状态和正文，不将合并用量误称为一次 HTTP 请求。转发器自身不重试、不修改正文、不改变原 session 或功能路由。
+
+新日志的 `requestJSON.source` 为 `sdk_upstream_http`，各实际请求位于 `requests[].body`。捕获不到上游请求时明确标为 `application_input_only`，不会拿前置输入冒充最终请求。已发生的旧日志无法补录，手机端会提示其为 SDK 前置输入。新手机端可分别展开每次上游完整 JSON。大于 2 MB 的详情持久保存在原日志目录中，不常驻详情内存缓存。
+
+本地真实 SDK 探针验证捕获正文与模拟上游实际收到的正文一致，并包含 CLAUDE.md、Rules、Output Styles 和 Hook；回归另覆盖长文本不截断、图片和认证信息省略、SSE、502及无额外重试。不主动向真实模型发送收费测试请求。

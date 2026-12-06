@@ -1,3 +1,4 @@
+import {harnessCapturedRequestJSON} from './harness-request-capture.js';
 import { openPromptModules } from './prompt-modules.js';
 import { createHereabouts, hereaboutsTools } from './hereabouts.js';
 import { createIcloudCalendar, icloudCalendarTools } from './icloud-calendar.js';
@@ -2485,16 +2486,16 @@ async function callModel({ messages, harnessContext = null, maxOutputTokens, use
       ephemeral: !pending || !(pending.scope === "chat" || (customProvider.runtime === "kimi-harness" && pending.scope === "wake")) || singleAttempt,
       signal: signal || (proactive ? sentinelGenerationControllers.get(threadId)?.signal : undefined), onUsage });
     } catch (error) {
-      if (error.harnessDiagnostic && error.usage) {
-        const usage = error.usage, cache = cacheUsage(usage);
-        cacheStats.modelCalls += error.harnessDiagnostic.calls;
-        cacheStats.lastUsage = error.harnessDiagnostic.lastUsage;
+      if ((error.harnessDiagnostic && error.usage) || error.upstreamRequests?.length) {
+        const usage = error.usage || {}, cache = cacheUsage(usage);
+        cacheStats.modelCalls += error.harnessDiagnostic?.calls || error.upstreamRequests?.length || 0;
+        if(error.harnessDiagnostic?.lastUsage)cacheStats.lastUsage = error.harnessDiagnostic.lastUsage;
         cacheStats.cacheReadTokens += cache.read; cacheStats.cacheWriteTokens += cache.created;
         await saveCacheStats().catch(() => {});
         await recordModelRequest({ id: randomUUID(), createdAt: new Date(startedAt).toISOString(), provider: customProvider.runtime, model,
           status: error.statusCode || 422, durationMs: Date.now() - startedAt, inputTokens: Number(usage.input_tokens || 0) + cache.read + cache.created,
           outputTokens: Number(usage.output_tokens || 0), cachedTokens: cache.read, harness: error.harnessDiagnostic,
-          requestJSON: modelRequestLogJSON({ messages, tools: harnessTools }),
+          requestJSON: harnessCapturedRequestJSON(error.upstreamRequests,{ messages, tools: harnessTools }),
           responseJSON: modelRequestLogJSON({ error: error.code, usage }) }).catch(() => {});
       }
       throw error;
@@ -2510,7 +2511,7 @@ async function callModel({ messages, harnessContext = null, maxOutputTokens, use
     await recordModelRequest({ id: randomUUID(), createdAt: new Date(startedAt).toISOString(), provider: customProvider.runtime, model,
       status: 200, durationMs: Date.now() - startedAt, inputTokens: Number(usage.input_tokens || 0) + cache.read + cache.created,
       outputTokens: Number(usage.output_tokens || 0), cachedTokens: cache.read,
-      harness: result.diagnostic, requestJSON: modelRequestLogJSON({ messages, tools: harnessTools }),
+      harness: result.diagnostic, requestJSON: harnessCapturedRequestJSON(result.upstreamRequests,{ messages, tools: harnessTools }),
       responseJSON: modelRequestLogJSON({ content: result.content, usage, finishReason: result.finishReason }) }).catch(() => {});
     if (returnMetadata) return { content: result.content, finishReason: result.finishReason };
     const text = result.thinking ? `<thinking>${result.thinking}</thinking>\n${result.content}` : result.content;

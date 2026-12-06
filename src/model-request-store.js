@@ -30,6 +30,12 @@ export function createModelRequestStore(directory) {
   const detailDirectory = join(directory, 'model-request-details');
   let entries, loading, queue = Promise.resolve();
   const recent = new Map();
+  // Final SDK payloads can contain a full 1M-token transcript per tool round.
+  // Keep large details on disk rather than retaining twenty copies in RAM.
+  function remember(id,record){
+    if(Buffer.byteLength(record.requestJSON||'')+Buffer.byteLength(record.responseJSON||'')<=2_000_000)recent.set(id,record);
+    else recent.delete(id);
+  }
   const detailPath = id => join(detailDirectory, createHash('sha256').update(String(id)).digest('hex') + '.json');
   const metadata = ({requestJSON,responseJSON,...record}) => record;
   async function load() {
@@ -41,7 +47,7 @@ export function createModelRequestStore(directory) {
         try {
           const legacy = JSON.parse(await readFile(legacyPath,'utf8')).requests || [];
           entries = legacy.map(metadata);
-          for(const item of legacy.slice(-20)) recent.set(item.id,logDetails(item));
+          for(const item of legacy.slice(-20)) remember(item.id,logDetails(item));
         } catch(error) { if(error.code !== 'ENOENT') throw error; entries=[]; }
       }
     })();
@@ -58,7 +64,7 @@ export function createModelRequestStore(directory) {
         const next=[...entries, {...metadata(record), detailStored:true}].filter(item=>Date.parse(item.createdAt)>=cutoff).slice(-20000);
         const temporaryIndex=indexPath+'.'+randomUUID()+'.tmp';
         await writeFile(temporaryIndex,JSON.stringify({requests:next}),{mode:0o600}); await rename(temporaryIndex,indexPath);
-        entries=next;recent.set(record.id,record);if(recent.size>20)recent.delete(recent.keys().next().value);
+        entries=next;remember(record.id,record);if(recent.size>20)recent.delete(recent.keys().next().value);
       });
       return queue;
     },
@@ -66,17 +72,18 @@ export function createModelRequestStore(directory) {
       await queue.catch(()=>{}); await load();
       if (!includeDetails) return entries.map(metadata);
       const tail=entries.slice(-20), missingLegacy=tail.filter(item=>!item.detailStored&&!recent.has(item.id));
+      const loaded=new Map(recent);
       if(missingLegacy.length){
         const wanted=new Set(missingLegacy.map(item=>item.id));
         const legacy=JSON.parse(await readFile(legacyPath,'utf8')).requests || [];
-        for(const item of legacy)if(wanted.has(item.id))recent.set(item.id,logDetails(item));
+        for(const item of legacy)if(wanted.has(item.id)){const record=logDetails(item);loaded.set(item.id,record);remember(item.id,record);}
       }
-      await Promise.all(tail.filter(item=>item.detailStored&&!recent.has(item.id)).map(async item=>{
-        try{recent.set(item.id,logDetails(JSON.parse(await readFile(detailPath(item.id),'utf8'))))}catch(error){if(error.code!=='ENOENT')throw error}
+      await Promise.all(tail.filter(item=>item.detailStored&&!loaded.has(item.id)).map(async item=>{
+        try{const record=logDetails(JSON.parse(await readFile(detailPath(item.id),'utf8')));loaded.set(item.id,record);remember(item.id,record)}catch(error){if(error.code!=='ENOENT')throw error}
       }));
       const ids=new Set(tail.map(item=>item.id));
       for(const id of recent.keys())if(!ids.has(id))recent.delete(id);
-      return entries.map(item=>ids.has(item.id)?{...item,...recent.get(item.id)}:item);
+      return entries.map(item=>ids.has(item.id)?{...item,...loaded.get(item.id)}:item);
     },
     async detail(id) {
       await queue.catch(()=>{}); await load();

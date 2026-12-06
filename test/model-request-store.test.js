@@ -61,3 +61,17 @@ test('new and legacy log details omit both native Base64 and inline image URLs',
   assert.ok(!(await store.detail('new')).requestJSON.includes('BBBB'));
  }finally{await rm(directory,{recursive:true,force:true})}
 });
+
+test('full multi-round request text remains available from disk beyond the detail cache limit',async()=>{
+ const directory=await mkdtemp(join(tmpdir(),'lumi-full-wire-log-'));
+ try{
+  const text='完整上下文'.repeat(180000);const store=createModelRequestStore(directory);
+  const requestJSON=JSON.stringify({source:'sdk_upstream_http',requests:[{sequence:1,body:{messages:[{role:'user',content:text}]}}]});
+  await writeFile(join(directory,'model-request-logs.json'),JSON.stringify({requests:[{id:'big-legacy',createdAt:new Date().toISOString(),requestJSON}]}));
+  assert.equal((await store.read()).at(-1).requestJSON,requestJSON);
+  await store.append({id:'full-wire',createdAt:new Date().toISOString(),requestJSON,responseJSON:'{}'});
+  assert.equal((await store.detail('full-wire')).requestJSON,requestJSON);
+  assert.equal((await store.read()).at(-1).requestJSON,requestJSON);
+  assert.equal((await store.read({includeDetails:false})).at(-1).requestJSON,undefined);
+ }finally{await rm(directory,{recursive:true,force:true});}
+});

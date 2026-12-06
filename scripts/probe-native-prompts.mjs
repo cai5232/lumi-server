@@ -1,3 +1,4 @@
+import {openHarnessRequestCapture} from '../src/harness-request-capture.js';
 import {mkdtemp,mkdir,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';import {join} from 'node:path';import {createServer} from 'node:http';
 import assert from 'node:assert/strict';
@@ -18,10 +19,11 @@ const server=createServer(async(req,res)=>{let raw='';for await(const c of req)r
  else{frame(res,'content_block_start',{type:'content_block_start',index:0,content_block:{type:'text',text:''}});frame(res,'content_block_delta',{type:'content_block_delta',index:0,delta:{type:'text_delta',text:'probe complete'}});}
  frame(res,'content_block_stop',{type:'content_block_stop',index:0});frame(res,'message_delta',{type:'message_delta',delta:{stop_reason:first?'tool_use':'end_turn',stop_sequence:null},usage:{output_tokens:5}});frame(res,'message_stop',{type:'message_stop'});res.end();
 });await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const capture=await openHarnessRequestCapture({baseURL:`http://127.0.0.1:${server.address().port}/`,key:'local-probe-only'});
 const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),60000);let q;let sessionId;
 try{
- const options={cwd:dir,env:{PATH:process.env.PATH,HOME:dir,CLAUDE_CONFIG_DIR:join(dir,'config'),ANTHROPIC_API_KEY:'local-probe-only',ANTHROPIC_BASE_URL:`http://127.0.0.1:${server.address().port}`,CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC:'1',DISABLE_AUTOUPDATER:'1',CLAUDE_CODE_DISABLE_AUTO_MEMORY:'1',CLAUDE_CODE_MAX_RETRIES:'0'}};
- q=query({prompt:'Probe the lumi-probe skill once.',options:{cwd:dir,env:{PATH:process.env.PATH,HOME:dir,CLAUDE_CONFIG_DIR:join(dir,'config'),ANTHROPIC_API_KEY:'local-probe-only',ANTHROPIC_BASE_URL:`http://127.0.0.1:${server.address().port}`,CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC:'1',DISABLE_AUTOUPDATER:'1',CLAUDE_CODE_DISABLE_AUTO_MEMORY:'1',CLAUDE_CODE_MAX_RETRIES:'0'},model:'kimi-for-coding',systemPrompt:{type:'custom',prompt:'SYSTEM_NATIVE_MARKER',snapshot:false},settingSources:['project'],settings:{autoCompactEnabled:false,outputStyle:'lumi-probe'},tools:['Skill'],skills:['lumi-probe'],permissionMode:'dontAsk',persistSession:true,maxTurns:3,abortController:controller,hooks:{UserPromptSubmit:[{hooks:[async()=>({hookSpecificOutput:{hookEventName:'UserPromptSubmit',additionalContext:'HOOK_NATIVE_MARKER'}})]}]}}});
+ const options={cwd:dir,env:{PATH:process.env.PATH,HOME:dir,CLAUDE_CONFIG_DIR:join(dir,'config'),ANTHROPIC_API_KEY:'local-probe-only',ANTHROPIC_BASE_URL:capture.baseURL,CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC:'1',DISABLE_AUTOUPDATER:'1',CLAUDE_CODE_DISABLE_AUTO_MEMORY:'1',CLAUDE_CODE_MAX_RETRIES:'0'}};
+ q=query({prompt:'Probe the lumi-probe skill once.',options:{cwd:dir,env:{PATH:process.env.PATH,HOME:dir,CLAUDE_CONFIG_DIR:join(dir,'config'),ANTHROPIC_API_KEY:'local-probe-only',ANTHROPIC_BASE_URL:capture.baseURL,CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC:'1',DISABLE_AUTOUPDATER:'1',CLAUDE_CODE_DISABLE_AUTO_MEMORY:'1',CLAUDE_CODE_MAX_RETRIES:'0'},model:'kimi-for-coding',systemPrompt:{type:'custom',prompt:'SYSTEM_NATIVE_MARKER',snapshot:false},settingSources:['project'],settings:{autoCompactEnabled:false,outputStyle:'lumi-probe'},tools:['Skill'],skills:['lumi-probe'],permissionMode:'dontAsk',persistSession:true,maxTurns:3,abortController:controller,hooks:{UserPromptSubmit:[{hooks:[async()=>({hookSpecificOutput:{hookEventName:'UserPromptSubmit',additionalContext:'HOOK_NATIVE_MARKER'}})]}]}}});
  for await(const m of q){if(m.type==='system'&&m.subtype==='init')sessionId=m.session_id;if(m.type==='result'&&m.is_error)throw Error(m.subtype);}
  const first=JSON.stringify(requests[0]||{}),all=JSON.stringify(requests);
  const checks={system:first.includes('SYSTEM_NATIVE_MARKER'),claude:first.includes('CLAUDE_FILE_NATIVE_MARKER'),rules:first.includes('RULE_FILE_NATIVE_MARKER'),outputStyle:first.includes('OUTPUT_STYLE_NATIVE_MARKER'),hook:first.includes('HOOK_NATIVE_MARKER'),skillListed:(requests[0]?.tools||[]).some(t=>t.name==='Skill'),skillBodyLoaded:all.includes('SKILL_BODY_NATIVE_MARKER')};
@@ -32,6 +34,7 @@ try{
  q=query({prompt:'Continue the same session.',options:{...options,model:'kimi-for-coding',resume:sessionId,systemPrompt:{type:'custom',prompt:'SYSTEM_NATIVE_MARKER',snapshot:false},settingSources:['project'],settings:{autoCompactEnabled:false,outputStyle:'lumi-probe'},tools:[],skills:[],permissionMode:'dontAsk',abortController:controller}});
  for await(const m of q){if(m.type==='system'&&m.subtype==='init')resumed=m.session_id;if(m.type==='result'&&m.is_error)throw Error(m.subtype);}
  assert.equal(resumed,sessionId);assert.ok(JSON.stringify(requests.at(-1)).includes('RULE_UPDATED_NATIVE_MARKER'));
- console.log(JSON.stringify({sdk:'0.3.330',requests:requests.length,...checks,locations,resumedSameSession:true,updatedRuleLoaded:true}));
+ assert.equal(capture.requests.length,requests.length);for(let i=0;i<requests.length;i++)assert.deepEqual(capture.requests[i].body,requests[i]);
+ console.log(JSON.stringify({capturedFinalBodiesMatchUpstream:true,sdk:'0.3.330',requests:requests.length,...checks,locations,resumedSameSession:true,updatedRuleLoaded:true}));
 }catch(e){console.log(JSON.stringify({probeError:String(e.message).slice(0,200),requests:requests.length}));process.exitCode=1;}
-finally{clearTimeout(timer);q?.close();await new Promise(r=>server.close(r));await rm(dir,{recursive:true,force:true});}
+finally{clearTimeout(timer);q?.close();await capture.close();await new Promise(r=>server.close(r));await rm(dir,{recursive:true,force:true});}

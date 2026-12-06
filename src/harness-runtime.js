@@ -1,3 +1,4 @@
+import {openHarnessRequestCapture} from './harness-request-capture.js';
 import { defaultPromptModules, prepareNativePrompts, readPromptModuleState, promptModulesRevision } from './prompt-modules.js';
 import { createSleepNagGuard } from './no-sleep-nag.js';
 import { sdkToolResponse } from "./tool-media.js";
@@ -93,7 +94,7 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
       if (busy.has(key)) throw Object.assign(new Error('此聊天的 Harness Session 正忙'), { statusCode: 409 });
       busy.add(key);
       let release;
-      let q;
+      let q, requestCapture;
       const abort = new AbortController();
       const timeout = setTimeout(() => abort.abort(new Error('Kimi Harness generation timeout')), config.timeoutMs || 600000);
       timeout.unref?.();
@@ -172,6 +173,8 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
           onEvent({ type: 'compaction', status: 'application_managed' });
           return { decision: 'block', reason: 'Lumi owns emotional summaries and exact recent turns; compact at application turn boundaries.' };
         };
+        requestCapture=await openHarnessRequestCapture({baseURL:config.baseURL,key:config.key});
+        env.ANTHROPIC_BASE_URL=requestCapture.baseURL;
         q = sdk.query({ prompt: (async function* () { yield { type: 'user', message: { role: 'user', content: input }, parent_tool_use_id: null }; })(), options: {
           cwd, env, model: config.model, effort, title: 'Lumi', systemPrompt: { type: 'custom', prompt: system, snapshot: false }, settingSources: ['project'], tools: nativePrompts.promptOptions.tools, skills: nativePrompts.promptOptions.skills,
           allowedTools: allowed, strictMcpConfig: true, mcpServers: { lumi: server }, permissionMode: 'dontAsk',
@@ -256,15 +259,15 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
         if (!ephemeral) await store.write(key, { ...currentState, status: 'generated', sessionId, diagnostic, warmSetup: { system, tools, cwd, ...(nativePrompts.revision ? {nativePromptRevision:nativePrompts.revision,promptOptions:nativePrompts.promptOptions} : {}) } });
         onEvent({ type: 'done', ...diagnostic });
         return { content: text.trim(), thinking, usage: result.usage || lastUsage, lastUsage, diagnostic,
-          receipt: ephemeral ? null : { key, runId }, finishReason: result.stop_reason || 'end_turn' };
+          upstreamRequests:requestCapture.requests, receipt: ephemeral ? null : { key, runId }, finishReason: result.stop_reason || 'end_turn' };
       } catch (error) {
         if (release && !ephemeral && (currentState || previous)) await store.write(key, { ...(currentState || previous), runId, status: 'interrupted', ...(error.harnessDiagnostic ? { diagnostic: error.harnessDiagnostic } : {}) }).catch(() => {});
         const message = String(error.message || error).replaceAll(config.key || '\0', '[redacted]');
         const missing = currentState?.sessionId && !modelStarted && !toolStarted &&
           /No conversation found|session[^\n]{0,100}(?:not found|does not exist)/i.test(message + stderr);
-        throw Object.assign(new Error(missing ? '原 Session 文件不可用，已停止请求；不会自动另开会话，聊天记录仍保留' : message), { code: missing ? 'harness_session_missing' : error.code || 'kimi_harness_failed', statusCode: error.statusCode || 503, ...(error.harnessDiagnostic ? { harnessDiagnostic: error.harnessDiagnostic, usage: error.usage } : {}) });
+        throw Object.assign(new Error(missing ? '原 Session 文件不可用，已停止请求；不会自动另开会话，聊天记录仍保留' : message), { code: missing ? 'harness_session_missing' : error.code || 'kimi_harness_failed', statusCode: error.statusCode || 503, upstreamRequests:requestCapture?.requests, ...(error.harnessDiagnostic ? { harnessDiagnostic: error.harnessDiagnostic, usage: error.usage } : {}) });
       } finally {
-        clearTimeout(timeout); q?.close(); signal?.removeEventListener('abort', cancelled); busy.delete(key); if (release) await release();
+        clearTimeout(timeout); q?.close(); await requestCapture?.close(); signal?.removeEventListener('abort', cancelled); busy.delete(key); if (release) await release();
       }
     },
   };
