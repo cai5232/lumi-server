@@ -1,3 +1,4 @@
+import { createMessageBlockStore, createMessageBlockRoute } from './message-block.js';
 import {openTagPrompts} from './tag-prompts.js';
 import {harnessCapturedRequestJSON} from './harness-request-capture.js';
 import { openPromptModules } from './prompt-modules.js';
@@ -84,6 +85,8 @@ let serverZenMuxRoute = configuredZenMuxRoute(process.env);
 const chatJobs = createChatJobs(port);
 const dataDir = process.env.LUMI_DATA_DIR || join(process.cwd(), "data");
 const notificationIdentity = createNotificationIdentity({ dataDir, secret: () => process.env.LUMI_PUSH_API_TOKEN || '', baseURL: () => process.env.LUMI_PUBLIC_BASE_URL || 'https://lumi-api.yanvn.top' });
+const messageBlocks = createMessageBlockStore(dataDir);
+const messageBlockRoute = createMessageBlockRoute(messageBlocks, { authorized: pushRequestAuthorized, send, readJSON: limitedJSONBody });
 const perceptionStore = createPerceptionStore(dataDir);
 const perceptionRoutes = createPerceptionRoutes(perceptionStore, {authorized:pushRequestAuthorized,send,readJSON:limitedJSONBody,readBinary:binaryBody});
 const kimiHarnessConfig = harnessConfig();
@@ -782,7 +785,7 @@ async function completeLateScreenPeek(threadId) {
     screenPeekFrames.delete(threadId);
     request.status = "received";
     console.info(`late screen peek completed for thread ${threadId}`);
-    await sendProactivePush(threadId, message.content, { kind: "screen_peek" });
+    await sendProactivePush(threadId, message.content, { kind: "screen_peek", messageCreatedAt: message.createdAt });
   } catch (error) {
     request.status = "fallback_sent";
     console.warn(`late screen peek failed for thread ${threadId}: ${error.message}`);
@@ -1245,7 +1248,7 @@ async function runBackgroundPulse() {
         }
         proactive.nextDueAt = activity.nextWakeAt;
         finishWakeRecord(wakeEvent, wakeStartedAt, activity.nextWakeAt, wakeSteps);
-        if (wake.action !== "phone") pendingPushes.push({ threadId: thread.id, message: pushMessage, metadata: pushMetadata });
+        if (wake.action !== "phone") pendingPushes.push({ threadId: thread.id, message: pushMessage, metadata: { ...pushMetadata, messageCreatedAt: wake.message.createdAt } });
         threadChanged = true;
       } catch (error) {
         if (sentinelGenerationControllers.get(threadId)?.signal.aborted) continue;
@@ -1721,6 +1724,7 @@ function apnsBearerToken() {
 
 async function sendAPNs(device, message, metadata = null, voip = false, background = false) {
   const threadId = metadata?.threadId || device.threadId || "default";
+  if (await messageBlocks.suppresses(threadId, { kind: metadata?.kind, createdAt: metadata?.messageCreatedAt, background, voip })) return { status: 204, body: "message_blocked", suppressed: true };
   const sender = !background && !voip ? await notificationIdentity.sender((await readThreads())[threadId]) : null;
   const host = device.environment === "sandbox" ? "https://api.sandbox.push.apple.com" : "https://api.push.apple.com";
   const bearer = apnsBearerToken();
@@ -1799,6 +1803,7 @@ function isInternalProactiveText(value) {
 }
 
 async function sendProactivePush(threadId, message, metadata = null) {
+  metadata = { ...metadata, threadId, messageCreatedAt: metadata?.messageCreatedAt || new Date().toISOString() };
   if (!apnsConfigured()) { console.warn("proactive push skipped: APNs credentials are not configured"); return; }
   const targets = pushTokens.filter((item) => item.threadId === threadId);
   for (const device of targets) {
@@ -3703,7 +3708,8 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
   const incomingAlreadyInHistory = incomingUserMessage?.id && relevantMessages.some(message => message.id === incomingUserMessage.id);
   const incrementalFailures = ["kimi-harness", "kimi-acp"].includes(customProvider?.runtime)
     ? incrementalFailureDelivery(failureTimeline) : {ids: [], content: ""};
-  const userModelContent = withUserMessageTimestamp(incomingAlreadyInHistory ? null : incomingUserMessage, `${systemContext}${hereaboutsContext}${friendCircleDirective}${widgetDirective}${emotionDirective}\n\n${liveAttentionContext.content}\n${sleepingMessages}${capsuleDelivery?.content || ""}${proactiveDirective}${autonomousMailDirective}${phoneActivityDirective}${sentinelActionRule}${engawaDirective}${nativeAlarmState}${alarmDirective}${calendarDirective}${appControlState}\n${commandFeedbackContext}${desktopContext}\n\n${input}${incrementalFailures.content}${keepsakeDirective}${wakeSceneDirective ? "\n" + wakeSceneDirective : ""}`);
+  const messageDeliveryContext = await messageBlocks.context(thread.id);
+  const userModelContent = withUserMessageTimestamp(incomingAlreadyInHistory ? null : incomingUserMessage, `${systemContext}${hereaboutsContext}${friendCircleDirective}${widgetDirective}${emotionDirective}\n\n${liveAttentionContext.content}\n${sleepingMessages}${capsuleDelivery?.content || ""}${proactiveDirective}${autonomousMailDirective}${phoneActivityDirective}${sentinelActionRule}${engawaDirective}${nativeAlarmState}${alarmDirective}${calendarDirective}${appControlState}\n${commandFeedbackContext}${desktopContext}\n\n${input}${messageDeliveryContext}${incrementalFailures.content}${keepsakeDirective}${wakeSceneDirective ? "\n" + wakeSceneDirective : ""}`);
   let cacheSystem = summary ? `${system}\n\n${summary}` : system;
   // When a keepalive has already extended the cache through the exact previous
   // assistant block, reuse that serialized prefix verbatim. Rebuilding it from
@@ -4774,6 +4780,7 @@ const server = createServer(async (req, res) => {
   let callReservationID;
   try {
     const url = new URL(req.url, `http://${req.headers.host}`);
+    if (await messageBlockRoute(req, res, url)) return;
     if (url.pathname === '/v1/push/identity' && req.method === 'PUT') {
       if (!pushRequestAuthorized(req)) return send(res, 401, { error: 'unauthorized' });
       const input = await limitedJSONBody(req, 720000);
@@ -6918,7 +6925,7 @@ const server = createServer(async (req, res) => {
       // Normal replies can finish while the iOS app is suspended. Reuse the
       // registered APNs destination so the user is notified when the reply is ready.
       if (invite) await sendIncomingCallPush(id, invite);
-      else void sendProactivePush(id, visibleContent).catch(error => console.warn(`reply push failed: ${error.message}`));
+      else void sendProactivePush(id, visibleContent, { messageCreatedAt: assistantMessage.createdAt }).catch(error => console.warn(`reply push failed: ${error.message}`));
       return { widgetContextAccepted: contextAccepted, userMessage: publicChatMessage(storedUserMessage), assistantMessage: publicChatMessage(assistantMessage), updatedOptionMessage, galleryItems, galleryMessages, memorySaved: generated.memorySaved, aiRemark: threads[id].aiRemark || "", speechAudioBase64: speech?.audioBase64 || null, speechDuration: speech?.duration || null, speechScript: speech ? speechText : null, speechError };
       })();
       recentMessageRequests.set(key, { fingerprint, result, expiresAt: Infinity });
