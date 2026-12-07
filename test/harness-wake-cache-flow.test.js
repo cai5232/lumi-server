@@ -22,7 +22,7 @@ export const createSdkMcpServer=options=>options;
 export function query({prompt,options}){return {close(){},async *[Symbol.asyncIterator](){
  const input=[];for await(const m of prompt)input.push(m);
  const session=options.resume||randomUUID();const blocks=input[0].message.content;const current=blocks.filter(b=>b.type==='text').at(-1)?.text||'';
- await appendFile(${JSON.stringify(capture)},JSON.stringify({resume:options.resume||null,session,system:typeof options.systemPrompt==='string'?options.systemPrompt:options.systemPrompt.prompt,input,tools:options.tools,definitions:options.mcpServers.lumi.tools.map(({name,description,inputSchema})=>({name,description,inputSchema})),registered:options.mcpServers.lumi.tools.map(t=>t.name)})+'\\n');
+ await appendFile(${JSON.stringify(capture)},JSON.stringify({resume:options.resume||null,session,model:options.model,effort:options.effort??null,contextTokens:Number(options.env.CLAUDE_CODE_MAX_CONTEXT_TOKENS),envEffort:options.env.CLAUDE_CODE_EFFORT_LEVEL??null,system:typeof options.systemPrompt==='string'?options.systemPrompt:options.systemPrompt.prompt,input,tools:options.tools,definitions:options.mcpServers.lumi.tools.map(({name,description,inputSchema})=>({name,description,inputSchema})),registered:options.mcpServers.lumi.tools.map(t=>t.name)})+'\\n');
  yield {type:'system',subtype:'init',apiKeySource:'ANTHROPIC_API_KEY',session_id:session};
  if(current.includes('FAIL_HARNESS'))throw new Error('SYNTHETIC_KIMI_FAILURE');
  let text='测试回复';
@@ -58,7 +58,7 @@ const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
  return Response.json({});};`);
   let child,stderr='';
   async function start(pulse=600000){
-    stderr='';child=spawn(process.execPath,['--import',preload,'src/index.js'],{cwd:new URL('..',import.meta.url),env:{...process.env,PORT:String(port),LUMI_DATA_DIR:dir,LUMI_PUSH_API_TOKEN:'test-token',LUMI_HARNESS_ENABLED:'true',LUMI_CHAT_RUNTIME:'kimi-harness',LUMI_KIMI_CODE_API_KEY:'fake-key',LUMI_KIMI_CODE_CONTEXT_TOKENS:'262144',LUMI_MEMORY_API_URL:'https://memory.test',LUMI_CACHE_KEEPALIVE_ENABLED:'false',LUMI_PROMISE_ALARM_ENABLED:'false',LUMI_BACKGROUND_PULSE_MS:String(pulse),LUMI_MAIL_MCP_URL:'https://mail.test/mcp',LUMI_MAIL_MCP_TOKEN:'fake-mail-token',LUMI_MAIL_ADDRESS:'test@example.com',LUMI_MAIL_PASSWORD:'fake-mail-password',DUETTO_INTERNAL_PORT:String(duettoTestPort)},stdio:['ignore','pipe','pipe']});
+    stderr='';child=spawn(process.execPath,['--import',preload,'src/index.js'],{cwd:new URL('..',import.meta.url),env:{...process.env,PORT:String(port),LUMI_DATA_DIR:dir,LUMI_PUSH_API_TOKEN:'test-token',LUMI_HARNESS_ENABLED:'true',LUMI_CHAT_RUNTIME:'kimi-harness',LUMI_KIMI_CODE_API_KEY:'fake-key',LUMI_KIMI_CODE_CONTEXT_TOKENS:'1048576',LUMI_MEMORY_API_URL:'https://memory.test',LUMI_CACHE_KEEPALIVE_ENABLED:'false',LUMI_PROMISE_ALARM_ENABLED:'false',LUMI_BACKGROUND_PULSE_MS:String(pulse),LUMI_MAIL_MCP_URL:'https://mail.test/mcp',LUMI_MAIL_MCP_TOKEN:'fake-mail-token',LUMI_MAIL_ADDRESS:'test@example.com',LUMI_MAIL_PASSWORD:'fake-mail-password',DUETTO_INTERNAL_PORT:String(duettoTestPort)},stdio:['ignore','pipe','pipe']});
     child.stderr.on('data',b=>stderr+=b);child.stdout.on('data',b=>stderr+=b);
     for(let i=0;i<500;i++){if(child.exitCode!==null)throw Error(stderr);try{if((await fetch(base+'/health')).ok)return;}catch{}await new Promise(r=>setTimeout(r,40));}throw Error('backend not ready '+stderr);
   }
@@ -127,6 +127,30 @@ const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
     assert.match(deliveryState(afterUnblockCall),/已解除拉黑/);
     assert.equal(afterUnblockCall.resume,afterCall.session);
     assert.equal(afterUnblockCall.system,afterCall.system);
+
+    const runtime=await fetch(base+'/v1/chats/default/runtime',{headers}).then(r=>r.json());
+    assert.equal(runtime.harness.models.length,6);
+    for(const item of runtime.harness.models){
+      const selected=await fetch(base+'/v1/chats/default/runtime',{method:'PUT',headers,body:JSON.stringify({runtime:'kimi-harness',sdkModel:item.id})});
+      assert.equal(selected.status,200,await selected.clone().text());
+      assert.equal((await selected.json()).harness.contextTokens,item.contextTokens);
+      const reply=await chat('模型切换测试 '+item.id);assert.equal(reply.status,200,await reply.clone().text());
+      const call=(await calls()).at(-1);
+      assert.equal(call.model,item.id);
+      assert.equal(call.contextTokens,item.contextTokens);
+      assert.equal(call.resume,afterCall.session,'switching must not recreate the existing session');
+      assert.equal(call.system,afterCall.system);
+      if(item.id==='kimi-for-coding-highspeed'){assert.equal(call.effort,null);assert.equal(call.envEffort,null);}
+    }
+    await fetch(base+'/v1/chats/default/runtime',{method:'PUT',headers,body:JSON.stringify({runtime:'kimi-harness',sdkModel:'kimi-for-coding'})});
+    await stop();
+    const oversized=JSON.parse(await readFile(join(dir,'threads.json'),'utf8'));oversized.default.lastMeasuredInputTokens=600000;
+    await writeFile(join(dir,'threads.json'),JSON.stringify(oversized));
+    await start();
+    const rejected=await fetch(base+'/v1/chats/default/runtime',{method:'PUT',headers,body:JSON.stringify({runtime:'kimi-harness',sdkModel:'k3-256k'})});
+    assert.equal(rejected.status,409);assert.match((await rejected.json()).error,/256K/);
+    const unchanged=await fetch(base+'/v1/chats/default/runtime',{headers}).then(r=>r.json());
+    assert.equal(unchanged.harness.model,'kimi-for-coding','oversized switch cannot change the selected model');
 
   } finally {await stop();await rm(dir,{recursive:true,force:true});}
 });

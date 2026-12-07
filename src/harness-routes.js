@@ -1,8 +1,9 @@
+import { fallbackHarnessModels } from './harness-models.js';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 
-export function createHarnessRoutes(path, config, env = process.env) {
+export function createHarnessRoutes(path, config, env = process.env, catalog = { list: async () => fallbackHarnessModels }) {
   let queue = Promise.resolve();
   async function read() {
     try { return JSON.parse(await readFile(path, 'utf8')); }
@@ -24,7 +25,7 @@ export function createHarnessRoutes(path, config, env = process.env) {
         customProvider: { runtime: 'kimi-harness', url: config.baseURL, key: config.key, apiFormat: 'anthropic', chatPath: '/v1/messages' } };
     },
     async save(id, runtime, model) {
-      if (model !== undefined && !['k3','kimi-for-coding'].includes(model)) throw Object.assign(new Error('invalid_sdk_model'),{statusCode:400});
+      if (model !== undefined && !(await catalog.list()).some(item => item.id === model)) throw Object.assign(new Error('invalid_sdk_model'),{statusCode:400});
       if (!['api', 'kimi-harness', 'kimi-acp'].includes(runtime)) throw new Error('invalid_chat_runtime');
       if (runtime === 'kimi-acp' && env.LUMI_ACP_ENABLED !== 'true') throw Object.assign(new Error('Kimi ACP 尚未启用'), {statusCode:503});
       if (runtime === 'kimi-harness' && (!config.enabled || !config.key)) throw Object.assign(new Error('Kimi Harness 尚未启用或 Key 未配置'), { statusCode: 503 });

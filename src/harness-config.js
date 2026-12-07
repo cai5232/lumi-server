@@ -66,5 +66,6 @@ export function harnessEnvironment(config, source = process.env) {
     CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL: config.cacheTTL || '1h',
     API_TIMEOUT_MS: '120000',
   });
+  if (config.adjustableEffort === false) delete env.CLAUDE_CODE_EFFORT_LEVEL;
   return env;
 }

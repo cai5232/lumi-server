@@ -1,3 +1,4 @@
+import { createHarnessModelCatalog, harnessConfigForModel } from './harness-models.js';
 import { createMessageBlockStore, createMessageBlockRoute } from './message-block.js';
 import {openTagPrompts} from './tag-prompts.js';
 import {harnessCapturedRequestJSON} from './harness-request-capture.js';
@@ -90,15 +91,17 @@ const messageBlockRoute = createMessageBlockRoute(messageBlocks, { authorized: p
 const perceptionStore = createPerceptionStore(dataDir);
 const perceptionRoutes = createPerceptionRoutes(perceptionStore, {authorized:pushRequestAuthorized,send,readJSON:limitedJSONBody,readBinary:binaryBody});
 const kimiHarnessConfig = harnessConfig();
-const kimiHarness = createHarnessRuntime(kimiHarnessConfig);
+const harnessModels = createHarnessModelCatalog(kimiHarnessConfig);
+const sdkModelConfig = model => harnessConfigForModel(kimiHarnessConfig, harnessModels, model);
+const kimiHarness = createHarnessRuntime(sdkModelConfig(kimiHarnessConfig.model));
 const sdkRuntimes = new Map([[kimiHarnessConfig.model, kimiHarness]]);
 function sdkRuntime(model) {
-  if (!sdkRuntimes.has(model)) sdkRuntimes.set(model, createHarnessRuntime({...kimiHarnessConfig, model}));
+  if (!sdkRuntimes.has(model)) sdkRuntimes.set(model, createHarnessRuntime(sdkModelConfig(model)));
   return sdkRuntimes.get(model);
 }
 const kimiAcp = createAcpRuntime(kimiHarnessConfig);
 const kimiAcpAuth = createAcpAuth(kimiAcp);
-const harnessRoutes = createHarnessRoutes(join(dataDir, "chat-runtimes.json"), kimiHarnessConfig);
+const harnessRoutes = createHarnessRoutes(join(dataDir, "chat-runtimes.json"), kimiHarnessConfig, process.env, harnessModels);
 const harnessPending = new Map();
 const zenMuxKeyPath = join(dataDir, "zenmux-key.json");
 let zenMuxSettingsWrite = Promise.resolve();
@@ -3092,7 +3095,7 @@ function previousChatInputTokens(thread) {
 function compactionPlan(thread, projectedInputTokens = 0) {
   const messages = activeChatMessages(thread);
   const upstreamInputTokens = Math.max(previousChatInputTokens(thread), Number(projectedInputTokens || 0));
-  const trigger = ["kimi-harness", "kimi-acp"].includes(thread.chatRuntime) ? harnessContextPolicy(kimiHarnessConfig, compressionSettings.snapshot).triggerTokens : compressionSettings.snapshot.triggerTokensEstimate;
+  const trigger = ["kimi-harness", "kimi-acp"].includes(thread.chatRuntime) ? harnessContextPolicy(sdkModelConfig(thread.lastChatModel || thread.cacheModel || kimiHarnessConfig.model), compressionSettings.snapshot).triggerTokens : compressionSettings.snapshot.triggerTokensEstimate;
   if (upstreamInputTokens < trigger) return null;
   const tailSource = ["kimi-harness", "kimi-acp"].includes(thread.chatRuntime) ? availableChatHistory(thread) : messages;
   const tail = preservedChatTail(tailSource, turns => activeHistoryTokens(thread, turns), preservedTailPolicyForThread(thread));
@@ -3185,7 +3188,7 @@ async function compactContext(thread, plan, { model, customProvider, cleanWindow
   const nativeAnthropic = customProvider?.apiFormat === "anthropic";
   const directAnthropic = nativeAnthropic && customProvider.url &&
     new URL(customProvider.url).hostname === "api.anthropic.com";
-  const modelContextTokens = ["kimi-harness", "kimi-acp"].includes(customProvider?.runtime) ? kimiHarnessConfig.contextTokens - 12000 : directAnthropic && sonnet55 ? 1_000_000 : contextLimitTokens;
+  const modelContextTokens = ["kimi-harness", "kimi-acp"].includes(customProvider?.runtime) ? sdkModelConfig(model).contextTokens - 12000 : directAnthropic && sonnet55 ? 1_000_000 : contextLimitTokens;
   // Anthropic Messages requires max_tokens. OpenAI-compatible routes can use their own default.
   const promptTokens = requestInputTokens({ messages: contextSummaryMessages(summary, "") });
   const maxOutputTokens = nativeAnthropic
@@ -6486,11 +6489,22 @@ const server = createServer(async (req, res) => {
         if ((activeChatThreads.has(id) || harnessPending.has(id)) && input.runtime !== currentRuntime) return send(res, 409, { error: "当前正在生成，请完成后切换聊天线路；同一 SDK 线路的模型可直接选择，下轮生效。" });
         if (!["api", "kimi-harness", "kimi-acp"].includes(input.runtime)) return send(res, 400, { error: "invalid_chat_runtime" });
         if (input.runtime === "kimi-acp" && (await kimiAcpAuth.status()).state !== "authorized") return send(res,409,{error:"请先完成 Kimi 账号登录"});
+        if (input.runtime === "kimi-harness" && input.sdkModel) {
+          const availableModels = await harnessModels.list();
+          if (!availableModels.some(item => item.id === input.sdkModel)) return send(res, 400, { error: "invalid_sdk_model" });
+          const target = sdkModelConfig(input.sdkModel);
+          const thread = (await readThreads())[id];
+          if (target.contextTokens < kimiHarnessConfig.contextTokens && previousChatInputTokens(thread || {}) > target.contextTokens - 12000) {
+            return send(res, 409, { error: "该模型仅支持 256K 上下文，当前对话已超出上限。请先手动压缩后再切换；本次没有切换或清空对话。" });
+          }
+        }
         await harnessRoutes.save(id, input.runtime, input.sdkModel);
       } else if (req.method !== "GET") return send(res, 405, { error: "method_not_allowed" });
+      const selectedSDKModel = await harnessRoutes.model(id);
+      const selectedSDKConfig = sdkModelConfig(selectedSDKModel);
       return send(res, 200, { runtime: await harnessRoutes.selection(id), acp: {enabled: process.env.LUMI_ACP_ENABLED === "true", authentication: "native-oauth"}, harness: { enabled: kimiHarnessConfig.enabled,
-        configured: Boolean(kimiHarnessConfig.key), sessionPolicy: "rebuild_only_after_application_compaction", effort: kimiHarnessConfig.effort, noSleepNag: { enabled: kimiHarnessConfig.noSleepNagEnabled, maxRewrites: 1 }, model: await harnessRoutes.model(id), models: [{id:"k3",name:"K3"},{id:"kimi-for-coding",name:"K2.8 Preview"}], contextTokens: kimiHarnessConfig.contextTokens,
-        compaction: "lumi-emotional-summary-and-original-tail", contextPolicy: harnessContextPolicy(kimiHarnessConfig, compressionSettings.snapshot), cacheTTL: "provider_default_unverified", requestedCacheTTL: kimiHarnessConfig.cacheTTL, keepalive: { enabled: keepaliveEnabled, intervalMs: kimiHarnessConfig.keepaliveIntervalMs, maxIdleMs: kimiHarnessConfig.keepaliveMaxIdleMs }, last: sdkRuntime(await harnessRoutes.model(id)).diagnostic(id) } });
+        configured: Boolean(kimiHarnessConfig.key), sessionPolicy: "rebuild_only_after_application_compaction", effort: kimiHarnessConfig.effort, noSleepNag: { enabled: kimiHarnessConfig.noSleepNagEnabled, maxRewrites: 1 }, model: selectedSDKModel, models: await harnessModels.list(), contextTokens: selectedSDKConfig.contextTokens,
+        compaction: "lumi-emotional-summary-and-original-tail", contextPolicy: harnessContextPolicy(selectedSDKConfig, compressionSettings.snapshot), cacheTTL: "provider_default_unverified", requestedCacheTTL: kimiHarnessConfig.cacheTTL, keepalive: { enabled: keepaliveEnabled, intervalMs: kimiHarnessConfig.keepaliveIntervalMs, maxIdleMs: kimiHarnessConfig.keepaliveMaxIdleMs }, last: sdkRuntime(await harnessRoutes.model(id)).diagnostic(id) } });
     }
     const match = url.pathname.match(/^\/v1\/chats\/([^/]+)(\/messages|\/calls)?$/);
     if (!match) return send(res, 404, { error: "not_found" });
@@ -6677,7 +6691,7 @@ const server = createServer(async (req, res) => {
         if (!customProvider || !selectedModel) return send(res, 400, { error: "custom_provider_or_model_required" });
       }
       threads[id].chatRuntime = chosenHarnessRoute?.customProvider.runtime || "api";
-      const selectedInputBudget = chosenHarnessRoute ? harnessContextPolicy(kimiHarnessConfig, compressionSettings.snapshot).inputBudget : contextLimitTokens;
+      const selectedInputBudget = chosenHarnessRoute ? harnessContextPolicy(sdkModelConfig(chosenHarnessRoute.model), compressionSettings.snapshot).inputBudget : contextLimitTokens;
       let foregroundCompactionAttempted = false;
       const result = (async () => {
       const failureSecrets = [customProvider?.key, process.env.LUMI_PUSH_API_TOKEN];

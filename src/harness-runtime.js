@@ -176,7 +176,7 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
         requestCapture=await openHarnessRequestCapture({baseURL:config.baseURL,key:config.key});
         env.ANTHROPIC_BASE_URL=requestCapture.baseURL;
         q = sdk.query({ prompt: (async function* () { yield { type: 'user', message: { role: 'user', content: input }, parent_tool_use_id: null }; })(), options: {
-          cwd, env, model: config.model, effort, title: 'Lumi', systemPrompt: { type: 'custom', prompt: system, snapshot: false }, settingSources: ['project'], tools: nativePrompts.promptOptions.tools, skills: nativePrompts.promptOptions.skills,
+          cwd, env, model: config.model, ...(config.adjustableEffort === false ? {} : {effort}), title: 'Lumi', systemPrompt: { type: 'custom', prompt: system, snapshot: false }, settingSources: ['project'], tools: nativePrompts.promptOptions.tools, skills: nativePrompts.promptOptions.skills,
           allowedTools: allowed, strictMcpConfig: true, mcpServers: { lumi: server }, permissionMode: 'dontAsk',
           includePartialMessages: true, maxTurns: config.maxTurns, abortController: abort,
           stderr: chunk => { stderr = (stderr + chunk).slice(-2000); },
