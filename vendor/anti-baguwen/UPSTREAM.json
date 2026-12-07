@@ -1,0 +1,34 @@
+{
+  "source": "https://github.com/K1ssmytear/LoveNest/tree/main/anti-baguwen",
+  "license": "CC-BY-NC-SA-4.0",
+  "files": [
+    {
+      "path": "hooks/banned_check.py",
+      "sha": "4537ec4ff3ffbc22446d3d671a8d7110eba39801"
+    },
+    {
+      "path": "hooks/banned_words.json",
+      "sha": "89f0007693a8c4ddafff32aaa34298bafbc76f0d"
+    },
+    {
+      "path": "hooks/tone_reminder.sh",
+      "sha": "d22180fccc801ac20c5577d411ea33d1e715dabc"
+    },
+    {
+      "path": "口吻清单.md",
+      "sha": "b534b15d8b0ce64bf3a2d0fa405069572d8b8780"
+    },
+    {
+      "path": "README.md",
+      "sha": "a7ebbd3fa45e82c933a779670b1a07c683d229bf"
+    },
+    {
+      "path": "通用思路.md",
+      "sha": "84664b7aa7e2216923fd8ee96c33896b9c33c644"
+    },
+    {
+      "path": "LICENSE",
+      "sha": "7d54948b7bc976f83575fb7b11b8b24404934cf7"
+    }
+  ]
+}

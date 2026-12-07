@@ -110,7 +110,7 @@ const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
     assert.ok(!JSON.stringify(manifest).includes('MEMORY_TEST'));
     const fullSystem=await (await fetch(base+'/v1/usage/requests/'+logID+'/sections/r1-system',{headers})).json();assert.ok(fullSystem.content.includes('记忆'));
     assert.equal((await fetch(base+'/v1/settings/tag-prompts')).status,401);
-    const tagList=await (await fetch(base+'/v1/settings/tag-prompts',{headers})).json();assert.equal(tagList.items.length,17);assert.ok(tagList.items.some(item=>item.id==='wake-silent'));
+    const tagList=await (await fetch(base+'/v1/settings/tag-prompts',{headers})).json();assert.equal(tagList.items.length,18);assert.ok(tagList.items.some(item=>item.id==='wake-silent'));
     const voiceBefore=await (await fetch(base+'/v1/settings/tag-prompts/voice',{headers})).json();
     const tagSave=await fetch(base+'/v1/settings/tag-prompts/voice',{method:'PUT',headers,body:JSON.stringify({prompt:voiceBefore.prompt+'标签编辑原话测试',revision:voiceBefore.revision})});assert.equal(tagSave.status,200);
     const voiceEdited=await tagSave.json();

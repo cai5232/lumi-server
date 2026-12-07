@@ -6503,7 +6503,7 @@ const server = createServer(async (req, res) => {
       const selectedSDKModel = await harnessRoutes.model(id);
       const selectedSDKConfig = sdkModelConfig(selectedSDKModel);
       return send(res, 200, { runtime: await harnessRoutes.selection(id), acp: {enabled: process.env.LUMI_ACP_ENABLED === "true", authentication: "native-oauth"}, harness: { enabled: kimiHarnessConfig.enabled,
-        configured: Boolean(kimiHarnessConfig.key), sessionPolicy: "rebuild_only_after_application_compaction", effort: kimiHarnessConfig.effort, noSleepNag: { enabled: kimiHarnessConfig.noSleepNagEnabled, maxRewrites: 1 }, model: selectedSDKModel, models: await harnessModels.list(), contextTokens: selectedSDKConfig.contextTokens,
+        configured: Boolean(kimiHarnessConfig.key), sessionPolicy: "rebuild_only_after_application_compaction", effort: kimiHarnessConfig.effort, antiBaguwen: {enabled:kimiHarnessConfig.antiBaguwenEnabled,maxRewrites:2}, noSleepNag: { enabled: kimiHarnessConfig.noSleepNagEnabled, maxRewrites: 1 }, model: selectedSDKModel, models: await harnessModels.list(), contextTokens: selectedSDKConfig.contextTokens,
         compaction: "lumi-emotional-summary-and-original-tail", contextPolicy: harnessContextPolicy(selectedSDKConfig, compressionSettings.snapshot), cacheTTL: "provider_default_unverified", requestedCacheTTL: kimiHarnessConfig.cacheTTL, keepalive: { enabled: keepaliveEnabled, intervalMs: kimiHarnessConfig.keepaliveIntervalMs, maxIdleMs: kimiHarnessConfig.keepaliveMaxIdleMs }, last: sdkRuntime(await harnessRoutes.model(id)).diagnostic(id) } });
     }
     const match = url.pathname.match(/^\/v1\/chats\/([^/]+)(\/messages|\/calls)?$/);

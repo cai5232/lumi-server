@@ -1,3 +1,4 @@
+import { createAntiBaguwenGuard, antiBaguwenVisibleText } from './anti-baguwen.js';
 import {openHarnessRequestCapture} from './harness-request-capture.js';
 import { defaultPromptModules, prepareNativePrompts, readPromptModuleState, promptModulesRevision } from './prompt-modules.js';
 import { createSleepNagGuard } from './no-sleep-nag.js';
@@ -87,7 +88,11 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
       const effort = requestedEffort || config.effort || 'low';
       if (!['low','medium','high','max'].includes(effort)) throw new Error('invalid_harness_effort');
       if (config.adjustableEffort !== false) env.CLAUDE_CODE_EFFORT_LEVEL = effort;
+      const toneGuard = config.antiBaguwenEnabled !== false && ['chat','wake','call'].includes(scope)
+        ? await createAntiBaguwenGuard({ directory: join(config.root, '..'), mode: scope === 'call' ? 'talk' : 'chat' }) : null;
       const sleepGuard = noSleepNag && config.noSleepNagEnabled !== false ? createSleepNagGuard(noSleepNag) : null;
+      const guarded = Boolean(sleepGuard || toneGuard);
+      const rewriting = () => Boolean(sleepGuard?.rewrites || toneGuard?.rewrites);
       if (!Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 1 || maxOutputTokens >= config.contextTokens) {
         throw new Error('Kimi Harness 输出预算超出已配置的模型窗口');
       }
@@ -134,12 +139,13 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
         const input = resume ? [...archiveChangeBlocks(changes), ...messageBlocks(messages.at(-1))] : reconstructInput(messages);
         // Project instructions are also injected by the CLI. Count that copy,
         // and use measured transcript usage when resuming a long session.
-        const constructedEstimate = requestInputTokens({ system, messages: [{ role: 'user', content: input }], tools }) +
+        const toneTokens = toneGuard?.prompt ? requestInputTokens({messages:[{role:'user',content:toneGuard.prompt}]}) : 0;
+        const constructedEstimate = toneTokens + requestInputTokens({ system, messages: [{ role: 'user', content: input }], tools }) +
           requestInputTokens({ system: nativePrompts.legacyText }) + 1024 + nativePrompts.extraTokens;
         const measured = previous?.diagnostic?.lastUsage || {};
         const resumeEstimate = resume ? Number(measured.input_tokens || 0) + Number(measured.cache_read_input_tokens || 0) +
           Number(measured.cache_creation_input_tokens || 0) + Number(measured.output_tokens || 0) +
-          requestInputTokens({ messages: [{ role: 'user', content: input }] }) : 0;
+          requestInputTokens({ messages: [{ role: 'user', content: input }] }) + toneTokens : 0;
         const inputEstimate = Math.max(constructedEstimate, resumeEstimate);
         if (inputEstimate > config.contextTokens - 12000) {
           throw Object.assign(new Error('当前摘要与最近原文超出 Kimi 上下文预算；记录保留，需完成压缩后重试'), { code: 'context_compaction_required', statusCode: 503 });
@@ -153,7 +159,7 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
           const schema = z.fromJSONSchema(t.input_schema || { type: 'object', properties: {} });
           return sdk.tool(t.name, t.description || t.name, schema.shape, async args => {
             if (abort.signal.aborted) throw abort.signal.reason || new Error('aborted');
-            if (sleepGuard?.rewrites) return { isError: true, content: [{ type: 'text', text: '禁催睡重写阶段不重复执行工具。' }] };
+            if (rewriting()) return { isError: true, content: [{ type: 'text', text: '回复重写阶段不重复执行工具。' }] };
             toolStarted = true;
             onEvent({ type: 'tool_use', name: t.name });
             const result = await executeTool(t.name, schema.parse(args));
@@ -168,8 +174,25 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
         let lastMessageId, sessionId, result, text = '', thinking = '', hadTextDelta = false;
         let compacted = false, lastAssistantText = '', finalGuardText = '';
         const assistantSegments = [];
-        const forbiddenTool = async input => !sleepGuard?.rewrites && (allowed.includes(input.tool_name) || (input.tool_name === 'Skill' && nativePrompts.promptOptions.skills.includes(input.tool_input?.skill)))
-          ? {} : { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: sleepGuard?.rewrites ? 'Only rewrite the reply; do not repeat completed tool actions.' : 'Only registered Lumi business tools are allowed' } };
+        let checkedToneSegments = 0;
+        const pendingToneRejections = [];
+        const stopGuard = async input => {
+          const sleep = await sleepGuard?.stop(input);
+          if (sleep?.decision === 'block') return sleep;
+          if (!toneGuard) return {};
+          const fresh = assistantSegments.slice(checkedToneSegments).filter(segment => !sleepGuard?.wasRejected(segment.text));
+          checkedToneSegments = assistantSegments.length;
+          const last = String(input.last_assistant_message || '');
+          const pendingLast = last.trim() && !fresh.some(segment => segment.text.trim() === last.trim());
+          const result = await toneGuard.stop({ ...input, last_assistant_message: [...fresh.map(segment => segment.text), ...(pendingLast ? [last] : [])].join('\n\n') });
+          if (result.decision === 'block') {
+            for (const segment of fresh) if (antiBaguwenVisibleText(segment.text).trim()) segment.toneRejected = true;
+            if (pendingLast && antiBaguwenVisibleText(last).trim()) pendingToneRejections.push(last.trim());
+          }
+          return result;
+        };
+        const forbiddenTool = async input => !rewriting() && (allowed.includes(input.tool_name) || (input.tool_name === 'Skill' && nativePrompts.promptOptions.skills.includes(input.tool_input?.skill)))
+          ? {} : { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: rewriting() ? 'Only rewrite the reply; do not repeat completed tool actions.' : 'Only registered Lumi business tools are allowed' } };
         const compactionBlocked = async () => {
           onEvent({ type: 'compaction', status: 'application_managed' });
           return { decision: 'block', reason: 'Lumi owns emotional summaries and exact recent turns; compact at application turn boundaries.' };
@@ -182,7 +205,7 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
           includePartialMessages: true, maxTurns: config.maxTurns, abortController: abort,
           stderr: chunk => { stderr = (stderr + chunk).slice(-2000); },
           settings: { autoCompactEnabled: false, idleCompaction: false, ...nativePrompts.promptOptions.settings },
-          hooks: { ...nativePrompts.hooks, ...(sleepGuard ? { Stop: [{ hooks: [input => sleepGuard.stop(input)] }] } : {}), PreToolUse: [{ hooks: [forbiddenTool] }], PreCompact: [{ hooks: [compactionBlocked] }],
+          hooks: { ...nativePrompts.hooks, ...(toneGuard ? { UserPromptSubmit: [...(nativePrompts.hooks.UserPromptSubmit || []), { hooks: [toneGuard.promptHook] }] } : {}), ...(guarded ? { Stop: [{ hooks: [stopGuard] }] } : {}), PreToolUse: [{ hooks: [forbiddenTool] }], PreCompact: [{ hooks: [compactionBlocked] }],
             PostCompact: [{ hooks: [async () => { compacted = true; return {}; }] }] },
           ...(resume ? { resume } : {}),
         } });
@@ -200,8 +223,8 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
             const e = m.event;
             if (e.type === 'message_start') { modelStarted = true; lastMessageId = e.message.id; usageById.set(lastMessageId, e.message.usage || {}); }
             if (e.type === 'message_delta' && e.usage && lastMessageId) usageById.set(lastMessageId, { ...usageById.get(lastMessageId), ...e.usage });
-            if (e.delta?.type === 'text_delta') { hadTextDelta = true; if (!sleepGuard) onEvent({ type: 'text', content: e.delta.text }); }
-            if (e.delta?.type === 'thinking_delta' && !sleepGuard) onEvent({ type: 'thinking', content: e.delta.thinking });
+            if (e.delta?.type === 'text_delta') { hadTextDelta = true; if (!guarded) onEvent({ type: 'text', content: e.delta.text }); }
+            if (e.delta?.type === 'thinking_delta' && !guarded) onEvent({ type: 'thinking', content: e.delta.thinking });
           }
           if (m.type === 'assistant' && !m.parent_tool_use_id) {
             modelStarted = true;
@@ -220,7 +243,9 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
             }
             // Complete blocks are authoritative; do not append deltas twice.
             lastAssistantText = (m.message.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
-            assistantSegments.push({ text: lastAssistantText, thinking: (m.message.content || []).filter(b => b.type === 'thinking').map(b => b.thinking).join('') });
+            const pendingToneIndex = pendingToneRejections.indexOf(lastAssistantText.trim());
+            if (pendingToneIndex >= 0) pendingToneRejections.splice(pendingToneIndex, 1);
+            assistantSegments.push({ text: lastAssistantText, toneRejected: pendingToneIndex >= 0, thinking: (m.message.content || []).filter(b => b.type === 'thinking').map(b => b.thinking).join('') });
             for (const b of m.message.content || []) {
               if (b.type === 'text') text += b.text;
               if (b.type === 'thinking') thinking += b.thinking;
@@ -232,10 +257,10 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
             if (m.is_error || m.subtype !== 'success') throw new Error(`Kimi Harness 未完成：${m.subtype} ${(m.errors || []).join(' ').slice(0, 500)}`);
           }
         }
-        if (sleepGuard && result) {
+        if (guarded && result) {
           finalGuardText = typeof result.result === 'string' ? result.result : lastAssistantText;
-          if (sleepGuard.rewrites) {
-            const approved = assistantSegments.filter(segment => !sleepGuard.wasRejected(segment.text));
+          if (rewriting()) {
+            const approved = assistantSegments.filter(segment => !sleepGuard?.wasRejected(segment.text) && !segment.toneRejected);
             text = approved.map(segment => segment.text).join('') || finalGuardText;
             thinking = approved.map(segment => segment.thinking).join('');
           }
@@ -248,12 +273,13 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
         const diagnostic = { runtime: 'kimi-harness', mode, scope, ephemeral, sessionReason, definitionChanged, archiveChangeCount: changes.length, effort, model: config.model, sessionId, at: new Date().toISOString(),
           ...(nativePrompts.revision ? {promptModules:{sdkVersion:'0.3.330',enabled:nativePrompts.active,revision:nativePrompts.revision}} : {}),
           ...(sleepGuard ? { noSleepNag: sleepGuard.diagnostic() } : {}),
-          usage: result.usage || {}, lastUsage, calls: usageById.size, textStreamed: hadTextDelta && !sleepGuard, textBufferedForGuard: Boolean(sleepGuard),
+          ...(toneGuard ? { antiBaguwen: toneGuard.diagnostic() } : {}),
+          usage: result.usage || {}, lastUsage, calls: usageById.size, textStreamed: hadTextDelta && !guarded, textBufferedForGuard: guarded,
           contextTokens: config.contextTokens, maxOutputTokens: effectiveMaxOutputTokens, cacheTTL: 'provider_default_unverified', requestedCacheTTL: config.cacheTTL || '1h', costUSD: null };
-        if (sleepGuard) {
-          try { sleepGuard.validate(finalGuardText); sleepGuard.validate(text); }
+        if (guarded) {
+          try { sleepGuard?.validate(finalGuardText); sleepGuard?.validate(text); }
           catch (error) {
-            diagnostic.noSleepNag.deliveryBlocked = true;
+            if (diagnostic.noSleepNag) diagnostic.noSleepNag.deliveryBlocked = true;
             diagnostics.set(threadId, diagnostic);
             throw Object.assign(error, { harnessDiagnostic: diagnostic, usage: result.usage || lastUsage });
           }

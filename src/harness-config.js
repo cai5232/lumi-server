@@ -25,6 +25,7 @@ export function harnessConfig(env = process.env) {
   return {
     effort, preservedTailMinTurns, preservedTailMaxTurns, preservedTailTargetTokens,
     noSleepNagEnabled: env.LUMI_NO_SLEEP_NAG_ENABLED !== 'false',
+    antiBaguwenEnabled: env.LUMI_ANTI_BAGUWEN_ENABLED !== 'false',
     enabled: env.LUMI_HARNESS_ENABLED === 'true',
     key: String(env.LUMI_KIMI_CODE_API_KEY || '').trim(), baseURL, model, contextTokens,
     root: resolve(env.LUMI_DATA_DIR || 'data', 'harness'),
