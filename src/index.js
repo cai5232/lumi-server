@@ -3642,7 +3642,7 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
     : "";
   const sleepingMessages = sleepInboxContext(thread);
   // Pass only the active action values. User-managed system instructions define behavior.
-  const wakeDecisionFormat = promptTemplate("wake-fixed-silent", [wakeFindingsPrompt, DEFAULT_WAKE_MINUTES]);
+  const wakeDecisionFormat = promptTemplate("wake-fixed-silent", [wakeFindingsPrompt, DEFAULT_WAKE_MINUTES, tagTexts["wake-silent"]]);
   let proactiveDirective = wakeSceneTriggers?.length
     ? promptTemplate("autonomy", [wakeDecisionFormat])
     : proactive

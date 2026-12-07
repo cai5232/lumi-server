@@ -2,7 +2,7 @@ import {editablePrompt} from './editable-prompt.js';
 import {promptText} from './prompt-files.js';
 import {KEEPSAKE_INSTRUCTIONS} from './keepsakes.js';
 export const tagPromptCatalog=[
- ['memory','记忆标签'],['voice','语音标签'],['emotion','情绪状态'],['gallery','共同相册'],['tools','邮箱工具'],['monologue','情绪独白'],
+ ['wake-silent','自主唤醒静默提示词'],['memory','记忆标签'],['voice','语音标签'],['emotion','情绪状态'],['gallery','共同相册'],['tools','邮箱工具'],['monologue','情绪独白'],
  ['companion-thought','思考标签'],['keepsake','收藏泡泡'],['rules-01','备注与其他基础说明'],['rules-02','原生闹钟'],['rules-03','应用限制'],['rules-04','联网搜索'],['rules-05','倒计时等即时标签'],['rules-06','时间胶囊'],['rules-07','消息时间'],['rules-08','发送失败记录']
 ].map(([id,title])=>({id,title}));
 export function openTagPrompts(directory){

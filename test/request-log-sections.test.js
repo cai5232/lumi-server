@@ -30,6 +30,16 @@ test('tag introductions default to exact old bytes; independent edits, conflicts
   let store=openTagPrompts(dir);let all=await store.all();
   assert.equal(['memory','voice','emotion','gallery','tools','monologue'].map(id=>all[id]).join(''),CHAT_FEATURE_PROMPT);
   for(let i=1;i<=8;i++)assert.equal(all['rules-0'+i],promptText('rules-0'+i));
+  const silent=await store.get('wake-silent');
+  assert.equal(silent.prompt,'回复 [[LUMI_SILENT_WAKE]] 可选择这次不发消息。');
+  assert.ok(store.list().some(item=>item.id==='wake-silent'));
+  const editedSilent='自定义说明：可以用 [[LUMI_SILENT_WAKE]]。';
+  const changed=await store.save('wake-silent',{prompt:editedSilent,revision:silent.revision});
+  const resumed=openTagPrompts(dir);assert.equal((await resumed.get('wake-silent')).prompt,editedSilent);
+  assert.equal((await resumed.get('wake-silent',true)).prompt,silent.prompt);
+  assert.equal(await store.save('wake-silent',{prompt:'old',revision:silent.revision}),null);
+  await store.save('wake-silent',{prompt:silent.prompt,revision:changed.revision});
+  assert.equal((await store.get('wake-silent')).prompt,silent.prompt);
   const old=await store.get('voice'),text=' 我的说明\r\n ';
   await store.save('voice',{prompt:text,revision:old.revision});assert.equal(await store.save('voice',{prompt:'stale',revision:old.revision}),null);
   store=openTagPrompts(dir);assert.equal((await store.get('voice')).prompt,text);assert.equal((await store.get('voice',true)).prompt,old.prompt);

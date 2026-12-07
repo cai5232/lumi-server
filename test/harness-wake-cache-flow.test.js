@@ -77,6 +77,12 @@ const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
     assert.equal(blocked.status,200);assert.equal((await blocked.json()).blocked,true);
     const deliveryState=call=>JSON.stringify(call.input).match(/<message_delivery_state>[\s\S]*?<\/message_delivery_state>/g)?.at(-1)||'';
 
+    const silentPrompt=await fetch(base+'/v1/settings/tag-prompts/wake-silent',{headers}).then(r=>r.json());
+    assert.equal(silentPrompt.prompt,'回复 [[LUMI_SILENT_WAKE]] 可选择这次不发消息。');
+    const customSilentPrompt='本地编辑验证：回复 [[LUMI_SILENT_WAKE]] 可选择这次不发消息。';
+    const savedSilent=await fetch(base+'/v1/settings/tag-prompts/wake-silent',{method:'PUT',headers,body:JSON.stringify({prompt:customSilentPrompt,revision:silentPrompt.revision})});
+    assert.equal(savedSilent.status,200);
+
     // Force one scheduled wake through the real scheduler without waiting 18m.
     await stop();
     const wakeSeed=JSON.parse(await readFile(join(dir,'threads.json'),'utf8'));
@@ -98,7 +104,7 @@ const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
     const wakeCall=(await calls()).at(-1);
     assert.equal(wakeCall.resume,afterCall.session);
     assert.match(deliveryState(wakeCall),/你被拉黑了，我不会收到你的消息，当然，你也可以尝试别的方法联系言言/,'scheduled wake receives the block status');
-    assert.equal(JSON.stringify(wakeCall.input).match(/<wake_delivery_protocol>([\s\S]*?)<\/wake_delivery_protocol>/)?.[1], '回复 [[LUMI_SILENT_WAKE]] 可选择这次不发消息。');
+    assert.equal(JSON.stringify(wakeCall.input).match(/<wake_delivery_protocol>([\s\S]*?)<\/wake_delivery_protocol>/)?.[1], customSilentPrompt);
     assert.ok(JSON.stringify(wakeCall.input).includes('本地合成来信正文'),'newly revealed letter reaches the next wake without a model tool lookup');
     assert.ok(JSON.stringify(wakeCall.input).includes('<time_capsule_inbox>'));
     assert.equal(wakeCall.system,afterCall.system,'chat and wake have identical system bytes');
@@ -110,6 +116,8 @@ const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
     const returnedCall=(await calls()).at(-1);
     assert.equal(returnedCall.resume,afterCall.session);
     assert.match(deliveryState(returnedCall),/你被拉黑了/,'user-initiated chat also receives the block status');
+    const lastUserBlock=returnedCall.input[0].message.content.filter(b=>b.type==='text').at(-1)?.text||'';
+    assert.ok(!lastUserBlock.includes(customSilentPrompt),'daily chat must not load the wake-only silent prompt');
     assert.ok(!JSON.stringify(returnedCall.input).includes('本地合成来信正文'),'accepted silent wake acknowledges the inbox without repeated injection');
     assert.ok(!(await readFile(join(dir,'lubdub-inbox.json'),'utf8')).includes('本地合成来信正文'),'receipts are not another letter/memory store');
     assert.equal(returnedCall.system,wakeCall.system);
