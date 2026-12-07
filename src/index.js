@@ -2257,7 +2257,7 @@ async function searchAndSaveSurf(topic, threadID, context, { provider, model, cu
 
 const loadFriendCircleTools = createFriendCircleTools(process.env.LUMI_FRIEND_CIRCLE_HOST_DIR);
 
-async function callModel({ messages, harnessContext = null, maxOutputTokens, useMaximumModelOutput = false, cacheCurrentUser = true, onUsage, provider = "custom", model: requestedModel = "", mailThreadId = "", autonomous = false, customProvider = null, mcpThreadId = "", mcpRound = 0, disableThinkingRetry = false, emptyResponseRetried = false, proactive = false, toolTrace = [], circleAccess = null, nativeAlarmTurn = null, signal, returnMetadata = false, stream = true, knownInputTokens = null, singleAttempt = false, disableBusinessTools = false, harnessEffort, fitReplyHistory = false, onHistoryFitted }) {
+async function callModel({ messages, harnessContext = null, maxOutputTokens, useMaximumModelOutput = false, cacheCurrentUser = true, onUsage, provider = "custom", model: requestedModel = "", mailThreadId = "", autonomous = false, customProvider = null, mcpThreadId = "", mcpRound = 0, disableThinkingRetry = false, emptyResponseRetried = false, proactive = false, toolTrace = [], circleAccess = null, nativeAlarmTurn = null, signal, returnMetadata = false, stream = true, knownInputTokens = null, singleAttempt = false, disableBusinessTools = false, harnessEffort, taskPersona, fitReplyHistory = false, onHistoryFitted }) {
   if (serverZenMuxRoute && !["kimi-harness", "kimi-acp"].includes(customProvider?.runtime) && !(process.env.LUMI_ALLOW_CUSTOM_API_ROUTES === "true" && customProvider)) ({ provider, model: requestedModel, customProvider } = serverZenMuxRoute);
   if (provider !== "custom" || !customProvider) throw new Error("frontend_custom_model_route_required");
   let selected = customProvider;
@@ -2490,7 +2490,7 @@ async function callModel({ messages, harnessContext = null, maxOutputTokens, use
     const harnessTools = disableBusinessTools ? [] : [...anthropicLocalTools, ...memoryTools];
     let result;
     try { result = await runtime.run({ threadId: threadId || "auxiliary", scope: pending?.scope || "auxiliary", messages,
-      persona: pending?.persona || await readChatPersona(), effort: harnessEffort, historyHash: pending?.historyHash, archiveMessages: pending?.archiveMessages, compactedAt: pending?.compactedAt, noSleepNag: pending?.noSleepNag,
+      persona: pending?.persona ?? taskPersona ?? await readChatPersona(), effort: harnessEffort, historyHash: pending?.historyHash, archiveMessages: pending?.archiveMessages, compactedAt: pending?.compactedAt, noSleepNag: pending?.noSleepNag,
       tools: harnessTools, executeTool,
       maxOutputTokens: Number(maxOutputTokens || (useMaximumModelOutput ? 128000 : process.env.LUMI_MAX_OUTPUT_TOKENS || 8192)),
       ephemeral: !pending || !(pending.scope === "chat" || (customProvider.runtime === "kimi-harness" && pending.scope === "wake")) || singleAttempt,

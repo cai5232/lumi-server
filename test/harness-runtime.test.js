@@ -303,6 +303,18 @@ test('auxiliary summary effort override leaves the main chat effort at max', asy
   const runtime=createHarnessRuntime(config,{loadSDK:async()=>fakeSDK(calls)});
   await runtime.run(turn({scope:'auxiliary',ephemeral:true,effort:'low',maxOutputTokens:32768}));
   await runtime.run(turn());
-  assert.equal(calls[0].options.effort,'low');assert.equal(calls[1].options.effort,'max');assert.equal(config.effort,'max');
+  assert.equal(calls[0].options.effort,'low');assert.equal(calls[0].options.env.CLAUDE_CODE_EFFORT_LEVEL,'low');assert.equal(calls[1].options.effort,'max');assert.equal(calls[1].options.env.CLAUDE_CODE_EFFORT_LEVEL,'max');assert.equal(config.effort,'max');
+ } finally {await rm(root,{recursive:true,force:true});}
+});
+
+test('provider refusal retains its actual detail, never retries, and leaves the main session intact', async()=>{
+ const {root,config}=await fixture(),calls=[];let reject=false;
+ const runtime=createHarnessRuntime(config,{loadSDK:async()=>fakeSDK(calls,reject?{assistantError:"API Error: k3 can't help with this. Start a new session to continue.\nLearn more: https://www.anthropic.com/legal/aup"}:{})});
+ try {
+  await runtime.run(turn());
+  const file=join(root,'sessions',fingerprint('one:chat')+'.json');const before=await readFile(file,'utf8');
+  reject=true;
+  await assert.rejects(runtime.run(turn({scope:'auxiliary',ephemeral:true,persona:'',effort:'low'})),error=>error.code==='kimi_upstream_refusal'&&error.statusCode===422&&error.message.includes("can't help with this"));
+  assert.equal(calls.length,2);assert.equal(await readFile(file,'utf8'),before);
  } finally {await rm(root,{recursive:true,force:true});}
 });

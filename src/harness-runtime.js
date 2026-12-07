@@ -86,6 +86,7 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
       const env = harnessEnvironment(config);
       const effort = requestedEffort || config.effort || 'low';
       if (!['low','medium','high','max'].includes(effort)) throw new Error('invalid_harness_effort');
+      if (config.adjustableEffort !== false) env.CLAUDE_CODE_EFFORT_LEVEL = effort;
       const sleepGuard = noSleepNag && config.noSleepNagEnabled !== false ? createSleepNagGuard(noSleepNag) : null;
       if (!Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 1 || maxOutputTokens >= config.contextTokens) {
         throw new Error('Kimi Harness 输出预算超出已配置的模型窗口');
@@ -211,7 +212,11 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
               if (upstream) throw Object.assign(new Error(`Kimi 上游 HTTP ${upstream[1]}：${upstream[2].trim().slice(0, 1200)}`), {
                 code: 'kimi_upstream_error', statusCode: Number(upstream[1])
               });
-              throw new Error(`Kimi SDK error: ${m.error}`);
+              const providerDetail = detail.replace(/^API Error:\s*/i, '').trim();
+              if (/can't help with this|cannot help with this|usage policy|anthropic\.com\/legal\/aup/i.test(providerDetail)) {
+                throw Object.assign(new Error(`Kimi 上游拒绝了本次请求：${providerDetail.slice(0, 1200)}`), { code: 'kimi_upstream_refusal', statusCode: 422 });
+              }
+              throw Object.assign(new Error(`Kimi SDK error: ${m.error}${providerDetail ? '：' + providerDetail.slice(0, 1200) : ''}`), { code: 'kimi_sdk_error' });
             }
             // Complete blocks are authoritative; do not append deltas twice.
             lastAssistantText = (m.message.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
