@@ -34,12 +34,15 @@ test('native owned files, exact bodies, hooks, toggles and unchanged default pre
  try{
   const base=await prepare();assert.equal(base.system,system);assert.equal(base.revision,null);assert.equal(base.extraTokens,0);
   assert.deepEqual(base.promptOptions,{skills:[],tools:[],settings:{},hookData:{}});
-  const path=join(cwd,'prompts/effective-persona.md'),mtime=(await stat(path)).mtimeMs;
+  await assert.rejects(readFile(join(cwd,'prompts/effective-persona.md')),e=>e.code==='ENOENT');
+  const path=join(cwd,'CLAUDE.md'),mtime=(await stat(path)).mtimeMs;
+  assert.equal(await readFile(path,'utf8'),'');
   await prepare();assert.equal((await stat(path)).mtimeMs,mtime);
   for(const id of ['claude','rules','outputStyle','skills','hooks','persona'])modules[id]={...modules[id],enabled:true,content:` ${id}正文\r\n `};
   modules.skills.description='何时使用';
   const active=await prepare();assert.equal(active.system,system);assert.deepEqual(active.promptOptions.tools,['Skill']);
   assert.deepEqual(active.promptOptions.settings,{outputStyle:'lumi-managed-style'});
+  assert.equal(await readFile(join(cwd,'CLAUDE.md'),'utf8'),'@prompts/lumi-user-claude.md\n');
   assert.equal(await readFile(join(cwd,'prompts/lumi-user-claude.md'),'utf8'),modules.claude.content);
   assert.equal(await readFile(join(cwd,'.claude/rules/lumi-managed.md'),'utf8'),modules.rules.content);
   assert.ok((await readFile(join(cwd,'.claude/skills/lumi-user/SKILL.md'),'utf8')).endsWith(modules.skills.content));
@@ -50,7 +53,7 @@ test('native owned files, exact bodies, hooks, toggles and unchanged default pre
   await writeFile(join(cwd,'.claude/rules/other.md'),'unowned');
   for(const id of ['claude','rules','outputStyle','skills','hooks','persona'])modules[id].enabled=false;
   modules.system.enabled=false;const disabled=await prepare();assert.equal(disabled.system,'功能协议');
-  assert.equal(await readFile(join(cwd,'CLAUDE.md'),'utf8'),'@prompts/effective-persona.md\n');
+  assert.equal(await readFile(join(cwd,'CLAUDE.md'),'utf8'),'');
   await assert.rejects(readFile(join(cwd,'.claude/rules/lumi-managed.md')),e=>e.code==='ENOENT');
   assert.equal(await readFile(join(cwd,'.claude/rules/other.md'),'utf8'),'unowned');
  }finally{await rm(directory,{recursive:true,force:true});}
@@ -71,5 +74,21 @@ test('module changes resume same Session; auxiliary prompts unaffected; only man
   assert.deepEqual(await guard({tool_name:'Skill',tool_input:{skill:'lumi-user'}}),{});
   for(const input of [{tool_name:'Bash'},{tool_name:'Read'},{tool_name:'Skill',tool_input:{skill:'foreign'}}])assert.equal((await guard(input)).hookSpecificOutput.permissionDecision,'deny');
   await runtime.run({...turn,scope:'auxiliary',ephemeral:true});assert.equal(calls[2].options.systemPrompt.prompt,turn.messages[0].content);assert.deepEqual(calls[2].options.skills,[]);
+ }finally{await rm(directory,{recursive:true,force:true});}
+});
+
+test('migrates duplicate persona project copy without changing system or independent modules',async()=>{
+ const directory=await mkdtemp(join(tmpdir(),'lumi-dedupe-prompts-')),cwd=join(directory,'workspace');
+ const persona='完整原人设\r\n🐈';const system=persona+CHAT_PROMPT_SEPARATOR+'功能';const modules=defaultPromptModules();
+ modules.claude={enabled:true,content:'独立 CLAUDE.md\r\n'};
+ try{
+  await mkdir(join(cwd,'prompts'),{recursive:true});
+  await writeFile(join(cwd,'prompts/effective-persona.md'),persona);
+  await writeFile(join(cwd,'CLAUDE.md'),'@prompts/effective-persona.md\n@prompts/lumi-user-claude.md\n');
+  const result=await prepareNativePrompts({directory,cwd,system,persona,modules});
+  assert.equal(result.system,system);
+  assert.equal(await readFile(join(cwd,'CLAUDE.md'),'utf8'),'@prompts/lumi-user-claude.md\n');
+  assert.equal(await readFile(join(cwd,'prompts/lumi-user-claude.md'),'utf8'),modules.claude.content);
+  await assert.rejects(readFile(join(cwd,'prompts/effective-persona.md')),e=>e.code==='ENOENT');
  }finally{await rm(directory,{recursive:true,force:true});}
 });

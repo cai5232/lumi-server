@@ -5,7 +5,7 @@ export const PROMPT_SDK_VERSION='0.3.330';
 export const promptModuleCatalog=[
  {id:'system',title:'System Prompt',native:true,injection:'query.options.systemPrompt（custom / snapshot:false）',timing:'下一次 CC Harness 请求；恢复原 Session，不自动换窗',hint:'现有系统提示词原文完整保存在此；服务端功能协议仍独立管理。编辑原文沿用原保存入口，启停仅作用于 SDK。'},
  {id:'outputStyle',title:'Output Styles',native:true,injection:'.claude/output-styles/lumi-managed-style.md + settings.outputStyle',timing:'下一次 SDK 进程启动 / 恢复时加载',hint:'编辑输出风格正文，由 SDK 原生加载为附加指令上下文；当前版本的线上消息结构中不属于 system 字段。'},
- {id:'claude',title:'CLAUDE.md',native:true,injection:'CLAUDE.md → @prompts/lumi-user-claude.md',timing:'settingSources:[project]；下一次 SDK 启动 / 恢复时加载',hint:'原有完整人设快照保留。此分类仅新增独立文件，正文不会自动从系统提示词搬过来。'},
+ {id:'claude',title:'CLAUDE.md',native:true,injection:'CLAUDE.md → @prompts/lumi-user-claude.md',timing:'settingSources:[project]；下一次 SDK 启动 / 恢复时加载',hint:'仅加载此分类中启用的正文，不自动复制 System Prompt 或人设原文。'},
  {id:'rules',title:'Rules',native:true,injection:'.claude/rules/lumi-managed.md',timing:'下一次 SDK 启动 / 恢复时原生加载',hint:'默认无 paths 条件；可写入原生 paths frontmatter。本聊天环境不开放文件工具，带路径条件的规则可能不会触发。'},
  {id:'skills',title:'Skills',native:true,injection:'.claude/skills/<名称>/SKILL.md + options.skills + Skill 工具',timing:'启动时加载名称和描述；模型调用 Skill 时按需加载正文',hint:'正文为 SKILL.md 的指令部分，名称和描述单独填写。只开放此技能，不开放 Bash / Read 等文件或命令工具。'},
  {id:'hooks',title:'Hooks',native:true,injection:'options.hooks[event] → hookSpecificOutput.additionalContext',timing:'由所选 SDK 事件触发；不会运行用户脚本',hint:'支持 UserPromptSubmit、SessionStart 和 PostToolUse。只注入这里写的文字，已有保护 Hooks 保留。'},
@@ -60,7 +60,6 @@ export async function prepareNativePrompts({directory,cwd,system,persona,modules
  const modules=provided||await readPromptModuleState(directory);const revision=promptModulesRevision(modules);let effectiveSystem=system;
  const rawPersona=persona??'';
  if(!modules.system.enabled){const prefix=rawPersona+CHAT_PROMPT_SEPARATOR;if(effectiveSystem.startsWith(prefix))effectiveSystem=effectiveSystem.slice(prefix.length);else if(effectiveSystem===rawPersona)effectiveSystem='';else throw error('系统提示词边界不一致，未修改原文或会话。',409);}
- const legacy=modules.system.enabled?(persona||system):'';
  const active=id=>modules[id].enabled&&Boolean(modules[id].content.trim());
  const skillName=modules.skills.name;
  if(!/^lumi-[a-z0-9-]{1,55}$/.test(skillName))throw error('无效的技能名称');
@@ -68,8 +67,10 @@ export async function prepareNativePrompts({directory,cwd,system,persona,modules
  let previousSkill;try{previousSkill=await readFile(skillMarker,'utf8');}catch(e){if(e.code!=='ENOENT')throw e;}
  if(previousSkill&&/^lumi-[a-z0-9-]{1,55}$/.test(previousSkill)&&(!active('skills')||previousSkill!==skillName))await removeOwned(join(cwd,'.claude/skills',previousSkill,'SKILL.md'));
  const files={claude:join(cwd,'prompts/lumi-user-claude.md'),rules:join(cwd,'.claude/rules/lumi-managed.md'),outputStyle:join(cwd,'.claude/output-styles/lumi-managed-style.md'),skills:join(cwd,'.claude/skills',skillName,'SKILL.md')};
- await ownedFile(join(cwd,'prompts/effective-persona.md'),legacy);
- await ownedFile(join(cwd,'CLAUDE.md'),'@prompts/effective-persona.md\n'+(active('claude')?'@prompts/lumi-user-claude.md\n':''));
+ // System Prompt already carries the original persona. Only the user's
+ // independent CLAUDE.md module belongs in project instructions.
+ await ownedFile(join(cwd,'CLAUDE.md'),active('claude')?'@prompts/lumi-user-claude.md\n':'');
+ await removeOwned(join(cwd,'prompts/effective-persona.md'));
  for(const id of Object.keys(files)){
   if(!active(id)){await removeOwned(files[id]);continue;}
   let text=modules[id].content;
@@ -83,5 +84,5 @@ export async function prepareNativePrompts({directory,cwd,system,persona,modules
  if(active('hooks'))(hookData[modules.hooks.event]??=[]).push(modules.hooks.content);
  const skills=active('skills')?[modules.skills.name]:[];
  const promptOptions={skills,tools:skills.length?['Skill']:[],settings:active('outputStyle')?{outputStyle:'lumi-managed-style'}:{},hookData};
- return {system:effectiveSystem,systemEnabled:modules.system.enabled,legacyText:legacy,revision,active:Object.keys(effectivePromptModules(modules)),promptOptions,hooks:nativePromptHooks(hookData),extraTokens:Object.entries(modules).filter(([id])=>id!=='system'&&active(id)).reduce((n,[,m])=>n+Math.ceil(Buffer.byteLength(m.content+(m.description||''))/3)+64,0)};
+ return {system:effectiveSystem,systemEnabled:modules.system.enabled,revision,active:Object.keys(effectivePromptModules(modules)),promptOptions,hooks:nativePromptHooks(hookData),extraTokens:Object.entries(modules).filter(([id])=>id!=='system'&&active(id)).reduce((n,[,m])=>n+Math.ceil(Buffer.byteLength(m.content+(m.description||''))/3)+64,0)};
 }

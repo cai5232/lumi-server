@@ -16,7 +16,7 @@ Hooks 入口管理文字，不运行用户 Shell/JS。Skills 此版本提供单�
 
 ## 原文、持久化与生效
 
-现有 `chat-persona.json` 仍为 System Prompt 正文唯一来源，原系统提示词未拆分、删改、迁移到其他分类。已有完整 `prompts/effective-persona.md` 快照保持原样。首次初始化额外保存逐字原文至 `/data/prompt-modules/original-system-prompt.txt`，只创建一次。新增模块保存在同目录 `modules.json`；文件权限 0600，目录 0700。模块独立版本哈希校验，旧版本保存返回 409；已认证的配置 API 禁止 HTTP 缓存，旧系统提示词 API 保留兼容。
+现有 `chat-persona.json` 仍为 System Prompt 正文唯一来源，原系统提示词未拆分、删改、迁移到其他分类。不再自动生成或引用重复的人设项目指令；工作目录中旧的 `prompts/effective-persona.md` 生成文件在下次请求准备时移除，System Prompt 原文及独立分类不受影响。已有 Session 中的历史副本保留，不为此重建会话或改写历史。首次初始化额外保存逐字原文至 `/data/prompt-modules/original-system-prompt.txt`，只创建一次。新增模块保存在同目录 `modules.json`；文件权限 0600，目录 0700。模块独立版本哈希校验，旧版本保存返回 409；已认证的配置 API 禁止 HTTP 缓存，旧系统提示词 API 保留兼容。
 
 新增分类默认关闭且内容为空，System Prompt 保持启用；关闭保留草稿。仅在点击保存后更改服务器状态。配置保存不发模型请求、不碰会话和历史文件。下次对应 query 在锁内生成原生文件，只改发生变化的自有文件，不更新未变文件的时间戳，不读取全局用户配置。关闭 System 仅停止其可编辑部分的后续注入，原有系统功能协议继续保留。
 

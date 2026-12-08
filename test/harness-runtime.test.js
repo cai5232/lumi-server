@@ -1,7 +1,7 @@
 import { wakeSessionScope, SILENT_WAKE_TOKEN } from "../src/sentinel-follow-up.js";
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile, mkdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createHarnessRuntime, reconstructInput } from '../src/harness-runtime.js';
@@ -72,7 +72,7 @@ test('persists disk session; resumes on exact application checkpoint; continues 
   try {
     let runtime = createHarnessRuntime(config,{loadSDK});
     const first = await runtime.run(turn());
-    const personaPath=join(calls[0].options.cwd,'prompts','effective-persona.md');
+    const personaPath=join(calls[0].options.cwd,'CLAUDE.md');
     const originalMtime=(await stat(personaPath)).mtimeMs;
     await runtime.finalize(first.receipt, 'archive-checkpoint');
     runtime = createHarnessRuntime(config,{loadSDK}); // backend restart
@@ -153,7 +153,10 @@ test('budget guard includes project instructions before issuing a model request'
   const {root,config}=await fixture(),calls=[];
   try {
     const runtime=createHarnessRuntime({...config,contextTokens:20000},{loadSDK:async()=>fakeSDK(calls)});
-    const persona='原'.repeat(5000);
+    const persona='原';
+    const directory=join(root,'..','prompt-modules');
+    await mkdir(directory,{recursive:true});
+    await writeFile(join(directory,'modules.json'),JSON.stringify({modules:{rules:{enabled:true,content:'独立规则'.repeat(5000)}}}));
     await assert.rejects(runtime.run(turn({persona,messages:[{role:'system',content:persona},{role:'user',content:'继续'}]})),/上下文预算/);
     assert.equal(calls.length,0,'do not issue an underbudgeted request that omits CLI-injected rules');
   } finally {await rm(root,{recursive:true,force:true});}

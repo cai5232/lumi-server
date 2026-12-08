@@ -133,15 +133,12 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
           windowChanged ? 'application_compaction' : ephemeral ? 'ephemeral_scope' : 'first_session';
         await mkdir(join(cwd, 'prompts'), { recursive: true });
         await mkdir(env.CLAUDE_CONFIG_DIR, { recursive: true });
-        // This is a rule snapshot only, never a second memory database. The
-        // effective editable persona also remains at system priority.
-        // prepareNativePrompts preserves these exact legacy bytes when modules are off.
         const input = resume ? [...archiveChangeBlocks(changes), ...messageBlocks(messages.at(-1))] : reconstructInput(messages);
-        // Project instructions are also injected by the CLI. Count that copy,
-        // and use measured transcript usage when resuming a long session.
+        // Count independent project modules, and retain measured transcript
+        // usage when resuming (historical instructions remain in the session).
         const toneTokens = toneGuard?.prompt ? requestInputTokens({messages:[{role:'user',content:toneGuard.prompt}]}) : 0;
         const constructedEstimate = toneTokens + requestInputTokens({ system, messages: [{ role: 'user', content: input }], tools }) +
-          requestInputTokens({ system: nativePrompts.legacyText }) + 1024 + nativePrompts.extraTokens;
+          1024 + nativePrompts.extraTokens;
         const measured = previous?.diagnostic?.lastUsage || {};
         const resumeEstimate = resume ? Number(measured.input_tokens || 0) + Number(measured.cache_read_input_tokens || 0) +
           Number(measured.cache_creation_input_tokens || 0) + Number(measured.output_tokens || 0) +
