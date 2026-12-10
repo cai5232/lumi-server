@@ -49,6 +49,16 @@ async function writeCalendar(state) {
   await rename(temporary, file());
 }
 
+// Serialize every read-modify-write cycle through one promise chain. Without
+// this, two concurrent writers both read the old file and the later write
+// silently drops the earlier one's changes.
+let calendarQueue = Promise.resolve();
+function withCalendarLock(fn) {
+  const result = calendarQueue.then(() => fn());
+  calendarQueue = result.catch(() => {});
+  return result;
+}
+
 function recordChange(state, event, action) {
   state.changes.push({ id: state.changes.length ? Math.max(...state.changes.map(item => item.id)) + 1 : 1, event_id: event.id, action, actor: event.updated_by || event.created_by, snapshot: { ...event } });
   if (state.changes.length > 500) state.changes = state.changes.slice(-500);
@@ -83,7 +93,11 @@ const mcpCalendarTool = {
   }
 };
 
-export async function calendarTool(name, args = {}) {
+export function calendarTool(name, args = {}) {
+  return withCalendarLock(() => calendarToolLocked(name, args));
+}
+
+async function calendarToolLocked(name, args = {}) {
   const state = await readCalendar();
   const active = state.events.filter(event => !event.deleted_at);
   if (name === "calendar_list") {
@@ -167,12 +181,18 @@ export async function calendarEnvironment() {
 
 export async function markCalendarChangesSeen(ids) {
   if (!Array.isArray(ids) || !ids.length) return;
-  const state = await readCalendar();
-  state.seenChangeIds = [...new Set([...state.seenChangeIds, ...ids.map(Number).filter(Number.isFinite)])];
-  await writeCalendar(state);
+  await withCalendarLock(async () => {
+    const state = await readCalendar();
+    state.seenChangeIds = [...new Set([...state.seenChangeIds, ...ids.map(Number).filter(Number.isFinite)])];
+    await writeCalendar(state);
+  });
 }
 
-export async function applyCalendarMessage(text, messageId, parsed = {}) {
+export function applyCalendarMessage(text, messageId, parsed = {}) {
+  return withCalendarLock(() => applyCalendarMessageLocked(text, messageId, parsed));
+}
+
+async function applyCalendarMessageLocked(text, messageId, parsed = {}) {
   const source = String(text || "").trim();
   if (source.length < Number(process.env.LUMI_CALENDAR_EXTRACTOR_MIN_CHARS || 4)) return { ok: true, candidates_seen: 0, applied: [], skipped: [] };
   const state = await readCalendar();
@@ -187,7 +207,7 @@ export async function applyCalendarMessage(text, messageId, parsed = {}) {
     if (confidence < confidenceFloor) { skipped.push({ title: candidate.title || "", reason: "low_confidence" }); continue; }
     if (!String(candidate.title || "").trim() || !validTime(starts, ends)) { skipped.push({ title: candidate.title || "", reason: "invalid_candidate" }); continue; }
     const day = starts.slice(0, 10);
-    const duplicate = state.events.some(event => !event.deleted_at && event.starts_at.slice(0, 10) === day && event.title.replace(/\\s/g, "").includes(String(candidate.title).replace(/\\s/g, "")));
+    const duplicate = state.events.some(event => !event.deleted_at && event.starts_at.slice(0, 10) === day && event.title.replace(/\s/g, "").includes(String(candidate.title).replace(/\s/g, "")));
     if (duplicate) { skipped.push({ title: candidate.title, reason: "duplicate" }); continue; }
     const event = { id: `cal_${randomUUID().replaceAll("-", "").slice(0, 16)}`, title: String(candidate.title).trim(), starts_at: starts, ends_at: ends, precision: candidate.precision === "day" ? "day" : "time", note: "", created_by: "auto", source_message_id: messageId, confidence, created_at: new Date().toISOString() };
     state.events.push(event); recordChange(state, event, "create"); applied.push(event);
@@ -237,7 +257,7 @@ export async function calendarRoute(req, res, pathname, body, binary, extract, n
     return res({ notes });
   }
   if (pathname === "/v1/calendar/notes" && req.method === "POST") return res(await calendarTool("calendar_comment", { ...body, created_by: "kitty", date: body.anchor_date || body.date, comment: body.body || body.comment }), 201);
-  if (pathname.startsWith("/v1/calendar/notes/") && req.method === "PATCH") {
+  if (pathname.startsWith("/v1/calendar/notes/") && req.method === "PATCH") return withCalendarLock(async () => {
     const state = await readCalendar(), id = decodeURIComponent(pathname.split("/").at(-1));
     const note = state.notes.find(item => item.id === id && !item.deleted_at);
     if (!note) return res({ error: "note_not_found" }, 404);
@@ -251,18 +271,18 @@ export async function calendarRoute(req, res, pathname, body, binary, extract, n
     recordChange(state, event ? { ...event, note: note.body || note.comment } : { id: note.id, starts_at: note.anchor_date || note.date, title: note.body || note.comment }, body.liked !== undefined ? "like" : "note_update");
     await writeCalendar(state);
     return res({ ...note, anchor_date: note.anchor_date || note.date, body: note.body || note.comment, author: note.author || note.created_by });
-  }
+  });
   if (pathname.startsWith("/v1/calendar/notes/") && req.method === "DELETE") return res(await calendarTool("calendar_delete", { updated_by: "kitty", note_id: decodeURIComponent(pathname.split("/").at(-1)) }));
   if (pathname === "/v1/calendar/unseen" && req.method === "GET") {
     const state = await readCalendar();
     const days = [...new Set(state.changes.filter(change => !state.seenChangeIds.includes(change.id)).map(change => String(change.snapshot?.starts_at || change.snapshot?.anchor_date || "").slice(0, 10)).filter(value => /^\d{4}-\d{2}-\d{2}$/.test(value)))];
     return res({ days, count: days.length });
   }
-  if (pathname === "/v1/calendar/unseen/seen" && req.method === "POST") {
+  if (pathname === "/v1/calendar/unseen/seen" && req.method === "POST") return withCalendarLock(async () => {
     const state = await readCalendar(), date = String(body.date || "");
     state.seenChangeIds = [...new Set([...state.seenChangeIds, ...state.changes.filter(change => String(change.snapshot?.starts_at || change.snapshot?.anchor_date || "").startsWith(date)).map(change => change.id)])];
     await writeCalendar(state); return res({ cleared: true });
-  }
+  });
   const pageMatch = pathname.match(/^\/v1\/calendar\/pages\/(\d{4}-\d{2}-\d{2})(?:\/render)?$/);
   if (pageMatch && req.method === "POST" && pathname.endsWith("/render")) {
     if (!Buffer.isBuffer(body) || body.length < 8 || body.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") return res({ error: "invalid_calendar_page_png" }, 400);

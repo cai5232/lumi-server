@@ -1,0 +1,79 @@
+// Ombre Brain (official P0luz/Ombre-Brain) memory backend.
+// Talks to the streamable-http MCP endpoint `/mcp` with a static Bearer token
+// (OMBRE_MCP_AUTH_MODE=token on the server side). Stateless JSON-RPC: Ombre
+// answers plain JSON without an Mcp-Session-Id handshake.
+//
+// Tool mapping (lumi-server needs only these four):
+//   search  -> breath_search(query, max_results)
+//   write   -> hold(content)            (LLM tagging optional; verbatim fallback)
+//   get     -> breath_search(query=<full bucket_id>)  (direct raw content read)
+//   update  -> trace(bucket_id, content=<full replacement>)
+
+export function createOmbreMemory({ baseUrl, token, timeoutMs = 8000 } = {}) {
+  const root = String(baseUrl || "").replace(/\/+$/, "");
+  let nextId = 0;
+
+  async function callTool(name, args) {
+    if (!root || !token) throw new Error("memory_not_configured");
+    const response = await fetch(`${root}/mcp`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: `lumi-${Date.now()}-${++nextId}`,
+        method: "tools/call",
+        params: { name, arguments: args },
+      }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    const data = await response.json().catch(() => null);
+    if (!data) throw new Error(`记忆库返回 ${response.status}`);
+    if (data.error) throw new Error(String(data.error.data || data.error.message || `记忆库 RPC 错误 ${data.error.code}`).slice(0, 300));
+    const result = data.result;
+    if (result?.isError) {
+      const message = result.structuredContent?.result || result.content?.map((part) => part.text || "").join("\n") || "memory_tool_error";
+      throw new Error(String(message).slice(0, 300));
+    }
+    return String(result?.structuredContent?.result ?? result?.content?.map((part) => part.text || "").join("\n") ?? "");
+  }
+
+  // breath_search prints one `[bucket_id:<id>]` header per hit, followed by the
+  // stored content and a `👣 Footprint：...` trailer line. Split on the headers;
+  // degrade notices like `[检索降级：...]` precede the first header and are dropped.
+  function parseBuckets(text) {
+    const buckets = [];
+    const sections = String(text).split(/^\[bucket_id:/m).slice(1);
+    for (const section of sections) {
+      const close = section.indexOf("]");
+      if (close < 0) continue;
+      const id = section.slice(0, close).trim();
+      const content = section.slice(close + 1).replace(/\n?👣 Footprint：[^\n]*\s*$/, "").trim();
+      if (id && content) buckets.push({ id, content });
+    }
+    return buckets;
+  }
+
+  return {
+    async search(query, limit = 8) {
+      const text = await callTool("breath_search", { query: String(query).slice(0, 800), max_results: limit });
+      return parseBuckets(text);
+    },
+    async write(content) {
+      await callTool("hold", { content: String(content).slice(0, 3500) });
+      return true;
+    },
+    async get(id) {
+      const text = await callTool("breath_search", { query: String(id), max_results: 1 });
+      const [bucket] = parseBuckets(text);
+      return bucket || { id: String(id), content: text.trim() };
+    },
+    async update(id, content) {
+      await callTool("trace", { bucket_id: String(id), content: String(content) });
+      return { saved: true };
+    },
+  };
+}

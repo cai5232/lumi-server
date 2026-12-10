@@ -1,5 +1,6 @@
 import { nativePromptHooks } from './prompt-modules.js';
 import { harnessEnvironment } from './harness-config.js';
+import { openHarnessRequestCapture } from './harness-request-capture.js';
 
 // Replay an existing transcript in memory without persistence. Never append a heartbeat to the real
 // conversation, write an archive, or grant a warm-up business capabilities.
@@ -8,6 +9,9 @@ export async function warmHarnessSession(config, state, { signal, loadSDK }) {
   const { z } = await import('zod');
   const setup = state.warmSetup;
   const env = harnessEnvironment(config);
+  // Route the warm request through the same capture/adapter boundary as real
+  // turns so OpenAI-compatible routes are translated instead of failing raw.
+  let capture = null;
   // Preserve the main request's thinking/output configuration: reducing it
   // can invalidate Kimi's cache or terminate its mandatory thinking stream.
   env.CLAUDE_CODE_MAX_OUTPUT_TOKENS = String(state.diagnostic?.maxOutputTokens || 8192);
@@ -24,6 +28,8 @@ export async function warmHarnessSession(config, state, { signal, loadSDK }) {
   const timer = setTimeout(() => abort.abort(), 45000);
   let q, usage, forkId;
   try {
+    capture = await openHarnessRequestCapture({ baseURL: config.baseURL, key: config.key, protocol: config.protocol || 'anthropic' });
+    env.ANTHROPIC_BASE_URL = capture.baseURL;
     q = sdk.query({ prompt: (async function* () { yield { type: 'user', message: { role: 'user', content: 'Cache maintenance only. Reply with a dot. Do not use tools or change any state.' }, parent_tool_use_id: null }; })(), options: {
       cwd: setup.cwd, env, model: config.model, effort: config.effort || 'low', systemPrompt: { type: 'custom', prompt: setup.system, snapshot: false }, title: 'Lumi',
       resume: state.sessionId, persistSession: false,
@@ -66,5 +72,5 @@ export async function warmHarnessSession(config, state, { signal, loadSDK }) {
         requestedTTL: config.cacheTTL || '1h', effectiveTTL: 'provider_unverified', usage };
     }
     throw new Error(String(error.message || error).replaceAll(config.key, '[redacted]'));
-  } finally { clearTimeout(timer); q?.close(); signal?.removeEventListener('abort', cancel); }
+  } finally { clearTimeout(timer); q?.close(); await capture?.close().catch(() => {}); signal?.removeEventListener('abort', cancel); }
 }

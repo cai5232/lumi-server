@@ -79,6 +79,7 @@ test("farewell starts sleep without generating dreams or model requests", async 
     LUMI_MEMORY_API_URL: `http://127.0.0.1:${providerPort}`,
     LUMI_MODEL_API_KEY: "test",
     LUMI_MODEL_NAME: "test-model",
+    LUMI_PUSH_API_TOKEN: "test",
     LUMI_SLEEP_DELAY_MINUTES: "0.02",
     LUMI_SLEEP_HOURS: "0.5",
     LUMI_SLEEP_DREAM_INTERVAL_MINUTES: "0.04",
@@ -91,7 +92,7 @@ test("farewell starts sleep without generating dreams or model requests", async 
     child = await startBackend(port, env);
     const base = `http://127.0.0.1:${port}`;
     const response = await fetch(`${base}/v1/chats/default/messages`, {
-      method: "POST", headers: { "content-type": "application/json" },
+      method: "POST", headers: { "content-type": "application/json", authorization: "Bearer test" },
       body: JSON.stringify({ content: "晚安", systemPrompt: "使用中文回复", provider: "custom", model: "test-model", customProvider: { apiKey: "test", baseURL: "https://model.test/v1", apiFormat: "openai" } })
     });
     assert.equal(response.status, 200);

@@ -46,9 +46,20 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
   const store = createHarnessState(join(config.root, 'sessions'));
   const busy = new Set();
   const diagnostics = new Map();
+  // A selected route (provider + key + model + saved params) overrides the
+  // base config for exactly one call. Sessions, workspace roots and prompt
+  // modules stay shared, so switching routes never moves the chat window.
+  const routeConfig = route => route?.key
+    ? { ...config, key: route.key, baseURL: route.baseURL, model: route.model || config.model,
+        contextTokens: route.contextTokens || config.contextTokens, protocol: route.protocol || 'anthropic',
+        adjustableEffort: route.adjustableEffort !== undefined ? route.adjustableEffort : config.adjustableEffort,
+        routeId: route.routeId || null, providerId: route.providerId || null, providerName: route.providerName || null,
+        keyId: route.keyId || null, keyName: route.keyName || null }
+    : { ...config, protocol: 'anthropic' };
   return {
     diagnostic(threadId) { return diagnostics.get(threadId) || null; },
-    async warm(threadId, { signal } = {}) {
+    async warm(threadId, { signal, route = null } = {}) {
+      const cfg = routeConfig(route);
       const key = `${threadId}:chat`;
       if (busy.has(key)) return { attempted: false, reason: 'chat_busy' };
       busy.add(key);
@@ -56,13 +67,13 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
       try {
         release = await store.lock(key);
         const state = await store.read(key);
-        if (state?.status !== 'ready' || state.diagnostic?.model !== config.model || !state.warmSetup || state.warmDisabled) return { attempted: false, reason: 'no_eligible_session' };
+        if (state?.status !== 'ready' || state.diagnostic?.model !== cfg.model || !state.warmSetup || state.warmDisabled) return { attempted: false, reason: 'no_eligible_session' };
         const currentPromptRevision = promptModulesRevision(await readPromptModuleState(join(config.root, '..', 'prompt-modules')));
         if ((state.warmSetup.nativePromptRevision || null) !== currentPromptRevision) return { attempted: false, reason: 'prompt_modules_changed' };
         const last = Math.max(Date.parse(state.diagnostic?.at || '') || 0, state.warmLastAt || 0);
         if (Date.now() - last < (config.keepaliveIntervalMs || 240000)) return { attempted: false, reason: 'not_due' };
         try {
-          const result = await warmHarnessSession(config, state, { signal, loadSDK });
+          const result = await warmHarnessSession(cfg, state, { signal, loadSDK });
           if (result.attempted) await store.write(key, { ...state, warmLastAt: Date.now(), warmDisabled: !result.hit, warmDiagnostic: result });
           return result;
         } catch (error) {
@@ -82,18 +93,19 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
     },
     async run(args) { return this.runOnce(args); },
     async runOnce({ threadId, scope = 'chat', messages, persona, tools = [], executeTool, historyHash, archiveMessages, compactedAt,
-      signal, noSleepNag, onEvent = () => {}, onUsage = () => {}, ephemeral = false, maxOutputTokens = 8192, effort: requestedEffort }) {
-      if (!config.enabled) throw Object.assign(new Error('Harness 尚未启用'), { statusCode: 503 });
-      const env = harnessEnvironment(config);
-      const effort = requestedEffort || config.effort || 'low';
+      signal, noSleepNag, onEvent = () => {}, onUsage = () => {}, ephemeral = false, maxOutputTokens = 8192, effort: requestedEffort, route = null }) {
+      const config_ = config, cfg = routeConfig(route);
+      if (!config_.enabled && !route?.key) throw Object.assign(new Error('Harness 尚未启用'), { statusCode: 503 });
+      const env = harnessEnvironment(cfg);
+      const effort = requestedEffort || cfg.effort || 'low';
       if (!['low','medium','high','max'].includes(effort)) throw new Error('invalid_harness_effort');
-      if (config.adjustableEffort !== false) env.CLAUDE_CODE_EFFORT_LEVEL = effort;
-      const toneGuard = config.antiBaguwenEnabled !== false && ['chat','wake','call'].includes(scope)
+      if (cfg.adjustableEffort !== false) env.CLAUDE_CODE_EFFORT_LEVEL = effort;
+      const toneGuard = config_.antiBaguwenEnabled !== false && ['chat','wake','call'].includes(scope)
         ? await createAntiBaguwenGuard({ directory: join(config.root, '..'), mode: scope === 'call' ? 'talk' : 'chat' }) : null;
       const sleepGuard = noSleepNag && config.noSleepNagEnabled !== false ? createSleepNagGuard(noSleepNag) : null;
       const guarded = Boolean(sleepGuard || toneGuard);
       const rewriting = () => Boolean(sleepGuard?.rewrites || toneGuard?.rewrites);
-      if (!Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 1 || maxOutputTokens >= config.contextTokens) {
+      if (!Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 1 || maxOutputTokens >= cfg.contextTokens) {
         throw new Error('Kimi Harness 输出预算超出已配置的模型窗口');
       }
       const key = `${threadId}:${scope}`;
@@ -118,8 +130,8 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
         const cwd = join(config.root, 'workspaces', fingerprint(key));
         const nativePrompts = await prepareNativePrompts({directory:join(config.root, '..', 'prompt-modules'),cwd,system:rawSystem,persona,modules:['chat','wake'].includes(scope)?undefined:defaultPromptModules()});
         const system = nativePrompts.system;
-        const definition = fingerprint({ system, persona: nativePrompts.systemEnabled ? persona : '', tools, ...(nativePrompts.revision ? {nativePromptRevision:nativePrompts.revision} : {}), model: config.model, baseURL: config.baseURL,
-          credential: fingerprint(config.key), contextTokens: config.contextTokens, effort, sdk: '0.3.330', policy: 'lumi-managed-compaction-v1' });
+        const definition = fingerprint({ system, persona: nativePrompts.systemEnabled ? persona : '', tools, ...(nativePrompts.revision ? {nativePromptRevision:nativePrompts.revision} : {}), model: cfg.model, baseURL: cfg.baseURL,
+          credential: fingerprint(cfg.key), contextTokens: cfg.contextTokens, effort, sdk: '0.3.330', policy: 'lumi-managed-compaction-v1' });
         const windowChanged = Boolean(previous && compactedAt && (
           Object.hasOwn(previous, 'compactedAt') ? previous.compactedAt !== compactedAt :
           Date.parse(compactedAt || '') > Date.parse(previous.diagnostic?.at || previous.startedAt || '')
@@ -144,12 +156,12 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
           Number(measured.cache_creation_input_tokens || 0) + Number(measured.output_tokens || 0) +
           requestInputTokens({ messages: [{ role: 'user', content: input }] }) + toneTokens : 0;
         const inputEstimate = Math.max(constructedEstimate, resumeEstimate);
-        if (inputEstimate > config.contextTokens - 12000) {
-          throw Object.assign(new Error('当前摘要与最近原文超出 Kimi 上下文预算；记录保留，需完成压缩后重试'), { code: 'context_compaction_required', statusCode: 503 });
+        if (inputEstimate > cfg.contextTokens - 12000) {
+          throw Object.assign(new Error('当前摘要与最近原文超出所选路线的上下文预算；记录保留，需完成压缩后重试'), { code: 'context_compaction_required', statusCode: 503 });
         }
         // Long calls may request the model maximum. Reserve it only when the
         // current history fits; never let a 128K ceiling consume a 200K window.
-        const effectiveMaxOutputTokens = Math.min(maxOutputTokens, config.contextTokens - inputEstimate - 4000);
+        const effectiveMaxOutputTokens = Math.min(maxOutputTokens, cfg.contextTokens - inputEstimate - 4000);
         env.CLAUDE_CODE_MAX_OUTPUT_TOKENS = String(effectiveMaxOutputTokens);
         const { z } = await import('zod');
         const server = sdk.createSdkMcpServer({ name: 'lumi', version: '1.0.0', tools: tools.map(t => {
@@ -194,10 +206,10 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
           onEvent({ type: 'compaction', status: 'application_managed' });
           return { decision: 'block', reason: 'Lumi owns emotional summaries and exact recent turns; compact at application turn boundaries.' };
         };
-        requestCapture=await openHarnessRequestCapture({baseURL:config.baseURL,key:config.key});
+        requestCapture=await openHarnessRequestCapture({baseURL:cfg.baseURL,key:cfg.key,protocol:cfg.protocol||'anthropic'});
         env.ANTHROPIC_BASE_URL=requestCapture.baseURL;
         q = sdk.query({ prompt: (async function* () { yield { type: 'user', message: { role: 'user', content: input }, parent_tool_use_id: null }; })(), options: {
-          cwd, env, model: config.model, ...(config.adjustableEffort === false ? {} : {effort}), title: 'Lumi', systemPrompt: { type: 'custom', prompt: system, snapshot: false }, settingSources: ['project'], tools: nativePrompts.promptOptions.tools, skills: nativePrompts.promptOptions.skills,
+          cwd, env, model: cfg.model, ...(cfg.adjustableEffort === false ? {} : {effort}), title: 'Lumi', systemPrompt: { type: 'custom', prompt: system, snapshot: false }, settingSources: ['project'], tools: nativePrompts.promptOptions.tools, skills: nativePrompts.promptOptions.skills,
           allowedTools: allowed, strictMcpConfig: true, mcpServers: { lumi: server }, permissionMode: 'dontAsk',
           includePartialMessages: true, maxTurns: config.maxTurns, abortController: abort,
           stderr: chunk => { stderr = (stderr + chunk).slice(-2000); },
@@ -267,12 +279,13 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
         if (compacted) throw Object.assign(new Error('检测到非预期的原生压缩；本轮未提交，请由 Lumi 压缩换窗后继续'), { code: 'unexpected_harness_compaction', statusCode: 503 });
         const lastUsage = usageById.get(lastMessageId) || [...usageById.values()].at(-1) || result.usage || {};
         onUsage(lastUsage);
-        const diagnostic = { runtime: 'kimi-harness', mode, scope, ephemeral, sessionReason, definitionChanged, archiveChangeCount: changes.length, effort, model: config.model, sessionId, at: new Date().toISOString(),
+        const diagnostic = { runtime: 'kimi-harness', mode, scope, ephemeral, sessionReason, definitionChanged, archiveChangeCount: changes.length, effort, model: cfg.model, sessionId, at: new Date().toISOString(),
+          ...(cfg.routeId ? { routeId: cfg.routeId, providerId: cfg.providerId, providerName: cfg.providerName, keyId: cfg.keyId, keyName: cfg.keyName, protocol: cfg.protocol } : { routeId: 'kimi:default', providerId: 'kimi', providerName: 'Kimi 官方订阅', keyId: 'kimi:default', keyName: 'Kimi 默认订阅', protocol: 'anthropic' }),
           ...(nativePrompts.revision ? {promptModules:{sdkVersion:'0.3.330',enabled:nativePrompts.active,revision:nativePrompts.revision}} : {}),
           ...(sleepGuard ? { noSleepNag: sleepGuard.diagnostic() } : {}),
           ...(toneGuard ? { antiBaguwen: toneGuard.diagnostic() } : {}),
           usage: result.usage || {}, lastUsage, calls: usageById.size, textStreamed: hadTextDelta && !guarded, textBufferedForGuard: guarded,
-          contextTokens: config.contextTokens, maxOutputTokens: effectiveMaxOutputTokens, cacheTTL: 'provider_default_unverified', requestedCacheTTL: config.cacheTTL || '1h', costUSD: null };
+          contextTokens: cfg.contextTokens, maxOutputTokens: effectiveMaxOutputTokens, cacheTTL: 'provider_default_unverified', requestedCacheTTL: cfg.cacheTTL || '1h', costUSD: null };
         if (guarded) {
           try { sleepGuard?.validate(finalGuardText); sleepGuard?.validate(text); }
           catch (error) {
@@ -290,7 +303,7 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
           upstreamRequests:requestCapture.requests, receipt: ephemeral ? null : { key, runId }, finishReason: result.stop_reason || 'end_turn' };
       } catch (error) {
         if (release && !ephemeral && (currentState || previous)) await store.write(key, { ...(currentState || previous), runId, status: 'interrupted', ...(error.harnessDiagnostic ? { diagnostic: error.harnessDiagnostic } : {}) }).catch(() => {});
-        const message = String(error.message || error).replaceAll(config.key || '\0', '[redacted]');
+        const message = String(error.message || error).replaceAll(cfg.key || '\0', '[redacted]');
         const missing = currentState?.sessionId && !modelStarted && !toolStarted &&
           /No conversation found|session[^\n]{0,100}(?:not found|does not exist)/i.test(message + stderr);
         throw Object.assign(new Error(missing ? '原 Session 文件不可用，已停止请求；不会自动另开会话，聊天记录仍保留' : message), { code: missing ? 'harness_session_missing' : error.code || 'kimi_harness_failed', statusCode: error.statusCode || 503, upstreamRequests:requestCapture?.requests, ...(error.harnessDiagnostic ? { harnessDiagnostic: error.harnessDiagnostic, usage: error.usage } : {}) });

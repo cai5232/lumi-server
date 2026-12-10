@@ -178,8 +178,11 @@ test('SDK model choice persists per thread while runtime switching preserves it'
   assert.equal(await routes.model('b'),config.model);
   await routes.save('a','api');await routes.save('a','kimi-harness');
   assert.equal((await createHarnessRoutes(path,config,{}).route('a')).model,'kimi-for-coding');
-  await assert.rejects(routes.save('a','kimi-harness','unavailable'),/invalid_sdk_model/);
+  // Manual model IDs are accepted by design; only malformed IDs are rejected.
+  await assert.rejects(routes.save('a','kimi-harness','bad model!'),/invalid_sdk_model/);
   assert.equal((await routes.route('a')).model,'kimi-for-coding');
+  await routes.save('a','kimi-harness','manual/relay-model');
+  assert.equal((await routes.route('a')).model,'manual/relay-model');
  }finally{await rm(root,{recursive:true,force:true});}
 });
 

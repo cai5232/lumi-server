@@ -258,6 +258,40 @@ LUMI_KIMI_CODE_CONTEXT_TOKENS=200000
 
 `200000` is the user-selected application window for `k3`. The authenticated Kimi Code model catalogue reports a larger model capacity; Lumi deliberately caps its working context at 200K. The effective input budget reserves 12K tokens; Lumi clamps its effective compaction trigger to the smaller of the frontend's configured value and 80% of this budget. The frontend's original setting is retained for API routes. No 380K assumption is applied to the SDK model.
 
+### Multi-provider, multi-key routes
+
+All Harness traffic still goes through the same CC Harness SDK runtime, session store and cache request mechanics; routes only decide **which endpoint, key and model** a call uses. The legacy `LUMI_KIMI_CODE_*` variables remain the built-in `kimi` provider's default key and keep working unchanged. Additional providers and keys are added purely through environment variables, in either a prefixed or shorthand shape:
+
+```text
+# Prefixed shape
+LUMI_PROVIDER_ZENMUX_NAME=ZenMux
+LUMI_PROVIDER_ZENMUX_BASE_URL=https://zenmux.ai/api/v1
+LUMI_PROVIDER_ZENMUX_PROTOCOL=openai            # anthropic | openai; inferred from the URL when omitted
+LUMI_PROVIDER_ZENMUX_MODELS=moonshotai/kimi-k3  # optional provider-level model list
+LUMI_PROVIDER_ZENMUX_KEY_1=sk-...
+LUMI_PROVIDER_ZENMUX_KEY_1_NAME=主订阅
+LUMI_PROVIDER_ZENMUX_KEY_1_MODELS=moonshotai/kimi-k3:moonshotai   # optional per-key list
+LUMI_PROVIDER_ZENMUX_KEY_2=sk-...
+LUMI_PROVIDER_ZENMUX_KEY_2_NAME=备用订阅
+
+# Shorthand shape (same fields without the LUMI_PROVIDER_ prefix)
+ZENMUX_BASE_URL=https://zenmux.ai/api/v1
+ZENMUX_API_KEY_1=sk-...
+ZENMUX_API_KEY_2=sk-...
+GEMINI_BASE_URL=https://relay.example.com/v1
+GEMINI_API_KEY_1=sk-...
+```
+
+- Providers appear in the frontend only when they have at least one valid key and a Base URL; malformed entries are skipped with a startup warning, never fatal.
+- The frontend lists providers, key names and model ids only; real keys never leave the server (`GET /v1/chats/:id/runtime` → `harness.providers`).
+- Providers whose endpoint speaks the Anthropic Messages protocol (`/coding`, `/anthropic` paths or Kimi hosts, or `PROTOCOL=anthropic`) are called natively. Everything else goes through the built-in OpenAI-compatible adapter inside the request-capture proxy: message order, text, images and tool calls are preserved exactly, provider reasoning is mapped back to thinking blocks, and unsupported endpoints or unmappable content fail with explicit errors instead of silently bypassing the Harness.
+- Switching provider, key, base URL, model, thinking effort or output budget never creates a chat window or session: the thread stores only the chosen route id, and the same SDK session resumes in place. If the existing session cannot continue on the new route (for example the window is too small), the request fails with an explicit error and the original session and history stay intact.
+- Each route remembers its own parameters (`model`, `effort`, `maxOutputTokens`, `contextTokens` — the last is configuration only and never truncates history) in `LUMI_DATA_DIR/harness-route-params.json`; switching back restores them exactly. `contextTokens` accepts 20000–1048576.
+- Manual model IDs are accepted (`/^[a-zA-Z0-9_.:/-]{1,160}$/`); a configured or fetched model list is a picker hint, not a whitelist.
+- Route-aware APIs (all behind the existing `LUMI_PUSH_API_TOKEN` Bearer auth): `GET/PUT /v1/chats/:id/runtime` accepts and returns `routeId` and per-route `params`; `GET/PUT /v1/harness/routes/:routeId/params` reads or updates a route's saved parameters directly.
+- Usage records and the health endpoint carry the active route's provider and key name (`providerName`, `keyName`, `routeId`) alongside token and cache counters. Prompt caching stays provider-native; nothing is shared or assumed across providers, keys or models.
+
+
 Persist **all of `LUMI_DATA_DIR`**, including `harness/config`, `harness/sessions`, and `harness/workspaces`. Keep **one application replica**: the existing JSON archive is not a distributed transactional database. Per-thread SDK requests have process and filesystem locks; the existing foreground/background priority and archive write queues remain in place. Auxiliary call/wake/desktop/distillation sessions are isolated and reconstructed from the correct thread, never appended to the primary chat transcript.
 
 Authenticated route selection (existing `LUMI_PUSH_API_TOKEN` Bearer header):

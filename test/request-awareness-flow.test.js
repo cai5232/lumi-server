@@ -33,7 +33,7 @@ test('failed chat content, error and request time reach the next successful mode
   await new Promise(resolve => portProbe.close(resolve));
   const env = { ...process.env, PORT: String(port), LUMI_DATA_DIR: folder,
     LUMI_TEST_MODEL_TARGET: `http://127.0.0.1:${providerPort}`, LUMI_MODEL_API_URL: `http://127.0.0.1:${providerPort}/v1`, LUMI_MODEL_API_KEY: 'test-only', LUMI_MODEL_NAME: 'test-model',
-    LUMI_MEMORY_API_URL: `http://127.0.0.1:${providerPort}`, LUMI_BACKGROUND_PULSE_MS: '60000', LUMI_CACHE_KEEPALIVE_ENABLED: 'false' };
+    LUMI_MEMORY_API_URL: `http://127.0.0.1:${providerPort}`, LUMI_BACKGROUND_PULSE_MS: '60000', LUMI_CACHE_KEEPALIVE_ENABLED: 'false', LUMI_PUSH_API_TOKEN: 'test' };
   delete env.MURMUR_SERVICE_URL;
   const backend = spawn(process.execPath, ['--import', new URL('./mock-model-fetch.js', import.meta.url).pathname, 'src/index.js'], { cwd: new URL('..', import.meta.url), env, stdio: 'ignore' });
   const base = `http://127.0.0.1:${port}`;
@@ -46,7 +46,7 @@ test('failed chat content, error and request time reach the next successful mode
     }
     assert.ok(ready);
     const post = async (content, extra = {}) => fetch(`${base}/v1/chats/default/messages`, {
-      method: 'POST', headers: { 'content-type': 'application/json' },
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer test' },
       body: JSON.stringify({ content, provider: 'custom', model: 'test-model',
         customProvider: { apiKey: 'test', baseURL: 'https://model.test/v1', apiFormat: 'openai' }, ...extra })
     });

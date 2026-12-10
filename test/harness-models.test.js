@@ -51,7 +51,10 @@ test('all catalog model choices persist without changing other chats; invalid ID
     const routes=createHarnessRoutes(join(dir,'routes.json'),config,{});
     for(const item of fallbackHarnessModels){await routes.save('test','kimi-harness',item.id);assert.equal((await routes.route('test')).model,item.id);}
     assert.equal(await routes.model('other'),'k3');
-    await assert.rejects(routes.save('test','kimi-harness','made-up-model'),/invalid_sdk_model/);
+    // Manual model IDs are accepted by design; only malformed IDs are rejected.
+    await assert.rejects(routes.save('test','kimi-harness','made up model'),/invalid_sdk_model/);
     assert.equal(await routes.model('test'),'kimi-for-coding-highspeed');
+    await routes.save('test','kimi-harness','made-up-model');
+    assert.equal(await routes.model('test'),'made-up-model');
   } finally {await rm(dir,{recursive:true,force:true});}
 });

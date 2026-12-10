@@ -61,6 +61,7 @@ test("keepalive idle cap is measured from user activity, not previous probes", a
     LUMI_MODEL_NAME: "anthropic/claude-sonnet-4.6",
     LUMI_CACHE_KEEPALIVE_ENABLED: "true",
     LUMI_CACHE_KEEPALIVE_TOKEN: "test",
+    LUMI_PUSH_API_TOKEN: "test",
     LUMI_CACHE_KEEPALIVE_MAX_IDLE_MS: "3600000"
   };
   let child;
@@ -68,7 +69,7 @@ test("keepalive idle cap is measured from user activity, not previous probes", a
     child = await startBackend(port, env);
     const base = `http://127.0.0.1:${port}`;
     const chat = await fetch(`${base}/v1/chats/default/messages`, {
-      method: "POST", headers: { "content-type": "application/json" },
+      method: "POST", headers: { "content-type": "application/json", authorization: "Bearer test" },
       body: JSON.stringify({ content: "缓存测试", systemPrompt: "稳定的系统提示词".repeat(500), provider: "custom", model: "anthropic/claude-sonnet-4-6", customProvider: { apiKey: "test", baseURL: "https://model.test/v1", apiFormat: "anthropic" } })
     }).then(r => r.json());
     assert.ok(chat.assistantMessage);
@@ -153,14 +154,15 @@ test("keepalive reads the old prefix and the next chat reads its assistant prefi
     LUMI_MODEL_NAME: "anthropic/claude-sonnet-4.6",
     LUMI_SYSTEM_PROMPT: "",
     LUMI_CACHE_KEEPALIVE_ENABLED: "true",
-    LUMI_CACHE_KEEPALIVE_TOKEN: "test"
+    LUMI_CACHE_KEEPALIVE_TOKEN: "test",
+    LUMI_PUSH_API_TOKEN: "test"
   };
   let child;
   try {
     child = await startBackend(port, env);
     const base = `http://127.0.0.1:${port}`;
     const chat = (content, systemPrompt) => fetch(`${base}/v1/chats/default/messages`, {
-      method: "POST", headers: { "content-type": "application/json" },
+      method: "POST", headers: { "content-type": "application/json", authorization: "Bearer test" },
       body: JSON.stringify({ content, systemPrompt, provider: "custom", model: "anthropic/claude-sonnet-4-6", customProvider: { apiKey: "test", baseURL: "https://model.test/v1", apiFormat: "anthropic" } })
     }).then((response) => response.json());
     const first = await chat("第一条消息", "稳定的系统提示词".repeat(500));
