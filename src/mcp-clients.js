@@ -9,12 +9,14 @@ export const ENGAWA_READ_ONLY_TOOLS = Object.freeze([
   'web_read', 'rss_read', 'shelf', 'shelf_suggest', 'sky_tonight', 'apod',
   'daily_art', 'arxiv_new', 'daily_poem', 'on_this_day', 'hobby_corner'
 ]);
+// Upstream 0.3 adds persistent shelf/hobby management alongside public reads.
+export const ENGAWA_MODEL_TOOLS = Object.freeze([...ENGAWA_READ_ONLY_TOOLS, 'shelf_add', 'shelf_remove', 'hobby_add', 'hobby_remove']);
 const privateHost = host => host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal') || host === 'metadata.google.internal' || /^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host) || host === '::1' || /^(fc|fd|fe80:)/i.test(host);
 
 export function modelToolsForServer(server) {
   const tools = Array.isArray(server?.tools) ? server.tools : [];
   return server?.id === ENGAWA_SERVER_ID
-    ? tools.filter(tool => ENGAWA_READ_ONLY_TOOLS.includes(tool?.name))
+    ? tools.filter(tool => ENGAWA_MODEL_TOOLS.includes(tool?.name))
     : tools;
 }
 

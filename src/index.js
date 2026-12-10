@@ -6,6 +6,7 @@ import { openPromptModules } from './prompt-modules.js';
 import { createHereabouts, hereaboutsTools } from './hereabouts.js';
 import { createIcloudCalendar, icloudCalendarTools } from './icloud-calendar.js';
 import { createEventideStore, eventideTools } from './eventide.js';
+import { createDreamvault, dreamvaultTools, createDreamvaultRoutes } from './dreamvault.js';
 import { visibleResponse } from './visible-response.js';
 import { prepareCleanCompaction, cleanSummaryMessages, failureContextResetAt, createManualCompactionJobs } from './manual-context-compaction.js';
 import { createChatHistoryReader, publicChatMessage, extractThinkingText } from './chat-history-reader.js';
@@ -71,7 +72,7 @@ import { searchSentMail } from "./mail-memory.js";
 import { EMOTION_DRIVES, EMOTION_PUSH_THRESHOLD, EMOTION_PUSH_INTERVAL_MS, EMOTION_ATTACHMENT_PUSH_INTERVAL_MS, EMOTION_REFLECTION_MS, EMOTION_REFLECTION_THRESHOLD, EMOTION_TICK_MS, addEmotionArc, applyEmotionDelta, createEmotionState, emotionContext, ensureEmotion, markEmotionOnline, recordEmotionSnapshot, tickEmotion, topEmotion } from "./emotion.js";
 import { executeFoodTool, foodContext, foodTools, getFoodBook, mutateFood } from "./food.js";
 import { claimTakeoutJob, finishTakeoutJob, markTakeoutAgentSeen, takeoutAgentStatus } from "./takeout-bridge.js";
-import { ENGAWA_READ_ONLY_TOOLS, ENGAWA_SERVER_ID, McpClientStore, callMcpTool, connectMcpServer, modelToolsForServer, normalizeMcpServers } from "./mcp-clients.js";
+import { ENGAWA_MODEL_TOOLS, ENGAWA_SERVER_ID, McpClientStore, callMcpTool, connectMcpServer, modelToolsForServer, normalizeMcpServers } from "./mcp-clients.js";
 import { calendarEnvironment, calendarTool, calendarTools, calendarRoute, applyCalendarMessage, markCalendarChangesSeen } from "./calendar.js";
 import { createMusicService } from "./music.js";
 import { capturePromiseAlarm, promiseAlarmAuthorized, promiseAlarmContext, promiseAlarmEnabled, proxyPromiseAlarm, startPromiseAlarm, stopPromiseAlarm } from "./promise-alarm.js";
@@ -175,6 +176,8 @@ const manualCompactionJobs = createManualCompactionJobs(join(dataDir, "manual-co
 const emotionStatePath = join(dataDir, "emotion-state.json");
 const pulseStore = createPulseStore(join(dataDir, "pulse-state.json"));
 const eventideStore = createEventideStore(join(dataDir, "eventide-state.json"));
+const dreamvault = createDreamvault(join(dataDir, "dreamvault", "journal.json"));
+const dreamvaultRoutes = createDreamvaultRoutes({ store: dreamvault, authorized: pushRequestAuthorized, readBody: req => limitedJSONBody(req, 32768) });
 const icloudCalendar = createIcloudCalendar({ dataDir });
 const hereabouts = createHereabouts();
 const murmurRoutePath = join(dataDir, "murmur-routes.enc.json");
@@ -2361,6 +2364,12 @@ async function callModel({ messages, harnessContext = null, maxOutputTokens, use
       mcpTools.push({ type: "function", function: { name: tool.name, description: tool.description, parameters: tool.inputSchema } });
     }
   }
+  if (mcpThreadId && !singleAttempt && dreamvault.enabled) {
+    for (const tool of dreamvaultTools) {
+      mcpToolMap.set(tool.name, { tool, dreamvault: true, allowWrite: true, execute: args => dreamvault.execute(mcpThreadId, args) });
+      mcpTools.push({ type: "function", function: { name: tool.name, description: tool.description, parameters: tool.inputSchema } });
+    }
+  }
   if (mcpThreadId && !singleAttempt && eventideStore.enabled) {
     for (const tool of eventideTools) {
       mcpToolMap.set(tool.name,{tool,eventide:true,allowWrite:true,execute:args=>eventideStore.run(args.action,args,{threadId:mcpThreadId})});
@@ -2447,7 +2456,7 @@ async function callModel({ messages, harnessContext = null, maxOutputTokens, use
     }
   }
   const anthropicLocalTools = nativeAnthropic && mcpRound < 4
-    ? mcpTools.filter(({ function: tool }) => nativeKimiCache || customProvider?.apiFormat === "anthropic" || mcpToolMap.get(tool.name)?.server?.id === ENGAWA_SERVER_ID || mcpToolMap.get(tool.name)?.engawaPhoto || mcpToolMap.get(tool.name)?.chibi || mcpToolMap.get(tool.name)?.hereabouts || mcpToolMap.get(tool.name)?.eventide || mcpToolMap.get(tool.name)?.icloudCalendar || mcpToolMap.get(tool.name)?.tool?.name === "surf_web_and_save" || mcpToolMap.get(tool.name)?.appControlTool || mcpToolMap.get(tool.name)?.lubdubTool || mcpToolMap.get(tool.name)?.friendCircleTool || mcpToolMap.get(tool.name)?.nativeAlarmTool)
+    ? mcpTools.filter(({ function: tool }) => nativeKimiCache || customProvider?.apiFormat === "anthropic" || mcpToolMap.get(tool.name)?.server?.id === ENGAWA_SERVER_ID || mcpToolMap.get(tool.name)?.engawaPhoto || mcpToolMap.get(tool.name)?.chibi || mcpToolMap.get(tool.name)?.hereabouts || mcpToolMap.get(tool.name)?.eventide || mcpToolMap.get(tool.name)?.dreamvault || mcpToolMap.get(tool.name)?.icloudCalendar || mcpToolMap.get(tool.name)?.tool?.name === "surf_web_and_save" || mcpToolMap.get(tool.name)?.appControlTool || mcpToolMap.get(tool.name)?.lubdubTool || mcpToolMap.get(tool.name)?.friendCircleTool || mcpToolMap.get(tool.name)?.nativeAlarmTool)
       .map(({ function: tool }) => ({ name: tool.name, description: tool.description, input_schema: tool.parameters }))
     : [];
   if (isHarness) {
@@ -2570,7 +2579,7 @@ async function callModel({ messages, harnessContext = null, maxOutputTokens, use
             ...anthropicLocalTools,
             ...(nativeMailMcp ? [{ type: "mcp_toolset", mcp_server_name: "lumi_mail", default_config: { enabled: true } }] : []),
             ...nativeRemoteMcpServers.map(server => server.id === ENGAWA_SERVER_ID
-              ? { type: "mcp_toolset", mcp_server_name: server.name, default_config: { enabled: false }, configs: Object.fromEntries(ENGAWA_READ_ONLY_TOOLS.map(name => [name, { enabled: true }])) }
+              ? { type: "mcp_toolset", mcp_server_name: server.name, default_config: { enabled: false }, configs: Object.fromEntries(ENGAWA_MODEL_TOOLS.map(name => [name, { enabled: true }])) }
               : { type: "mcp_toolset", mcp_server_name: server.name, default_config: { enabled: true } })
           ]
         } : {})
@@ -3636,6 +3645,7 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
   const phoneActivityDirective = phoneActivitySummary
     ? promptTemplate("phone-activity-directive-05", [phoneActivitySummary])
     : "";
+  const selectedDreamContext = dreamvault.enabled && !proactive && !callMode ? dreamvault.context(thread.id) : null;
   const engawaEnabled = proactive && mailSettings.servers.some(server => server.id === ENGAWA_SERVER_ID && server.enabled);
   const engawaDirective = engawaEnabled
     ? promptText("engawa-directive-06")
@@ -3712,7 +3722,7 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
   const incrementalFailures = ["kimi-harness", "kimi-acp"].includes(customProvider?.runtime)
     ? incrementalFailureDelivery(failureTimeline) : {ids: [], content: ""};
   const messageDeliveryContext = await messageBlocks.context(thread.id);
-  const userModelContent = withUserMessageTimestamp(incomingAlreadyInHistory ? null : incomingUserMessage, `${systemContext}${hereaboutsContext}${friendCircleDirective}${widgetDirective}${emotionDirective}\n\n${liveAttentionContext.content}\n${sleepingMessages}${capsuleDelivery?.content || ""}${proactiveDirective}${autonomousMailDirective}${phoneActivityDirective}${sentinelActionRule}${engawaDirective}${nativeAlarmState}${alarmDirective}${calendarDirective}${appControlState}\n${commandFeedbackContext}${desktopContext}\n\n${input}${messageDeliveryContext}${incrementalFailures.content}${keepsakeDirective}${wakeSceneDirective ? "\n" + wakeSceneDirective : ""}`);
+  const userModelContent = withUserMessageTimestamp(incomingAlreadyInHistory ? null : incomingUserMessage, `${systemContext}${hereaboutsContext}${friendCircleDirective}${widgetDirective}${emotionDirective}\n\n${liveAttentionContext.content}\n${sleepingMessages}${capsuleDelivery?.content || ""}${proactiveDirective}${autonomousMailDirective}${phoneActivityDirective}${sentinelActionRule}${engawaDirective}${nativeAlarmState}${alarmDirective}${calendarDirective}${appControlState}\n${commandFeedbackContext}${desktopContext}\n\n${input}${selectedDreamContext?.content || ""}${messageDeliveryContext}${incrementalFailures.content}${keepsakeDirective}${wakeSceneDirective ? "\n" + wakeSceneDirective : ""}`);
   let cacheSystem = summary ? `${system}\n\n${summary}` : system;
   // When a keepalive has already extended the cache through the exact previous
   // assistant block, reuse that serialized prefix verbatim. Rebuilding it from
@@ -3962,6 +3972,7 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
   if (capsuleDelivery) await lubdubInbox.acknowledge(capsuleDelivery.receipt).catch(() => {
     console.warn("[lubdub-inbox] delivery receipt unavailable; notification may repeat next turn");
   });
+  if (selectedDreamContext) dreamvault.commitContext(thread.id, selectedDreamContext.receipt);
   return { harnessReceipt: proactive && customProvider?.runtime === "kimi-harness" ? harnessTurn?.receipt : null, silentWake, requestFailureIDs: ["kimi-harness", "kimi-acp"].includes(customProvider?.runtime) ? incrementalFailures.ids : failureTimeline.flatMap(failure => failure.ids), commandFeedbackIDs: commandFeedback.map(item => item.id), content, thinking, toolCalls, htmlContent: photoCard?.htmlContent || htmlBlock?.htmlContent || null, htmlTitle: photoCard?.htmlTitle || htmlBlock?.htmlTitle || null, memorySaved, speechText, optionItems, callDecision, callUserText, sentinelDecision, emotionUpdate, galleryCollection, diaryEntry, diaryAction, promiseAlarmDecision, calendarEvents, modelContent: safeModelContent, userModelContent, cacheSystem, cacheRequestStartedAt, cacheKeepaliveMessages, cacheContinuity, measuredInputTokens, compactionApplied, compactionDirectivePresent: false };
 }
 
@@ -4798,6 +4809,7 @@ const server = createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' });
       return res.end(jpeg);
     }
+    if (await dreamvaultRoutes(req,res,url)) return;
     if (await perceptionRoutes(req,res,url)) return;
     if (url.pathname.startsWith("/v1/companions/")) return await companionPages(req, res, url);
     if (url.pathname.startsWith("/v1/lubdub/")) return await proxyLubdub(req, res, url);

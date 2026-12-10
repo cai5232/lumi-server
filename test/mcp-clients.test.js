@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ENGAWA_READ_ONLY_TOOLS, ENGAWA_SERVER_ID, McpClientStore, modelToolsForServer } from "../src/mcp-clients.js";
+import { ENGAWA_READ_ONLY_TOOLS, ENGAWA_MODEL_TOOLS, ENGAWA_SERVER_ID, McpClientStore, modelToolsForServer } from "../src/mcp-clients.js";
 
 test("Engawa is injected from its deployment URL and uses the existing MCP settings switch", async (t) => {
   const previousURL = process.env.ENGAWA_MCP_URL;
@@ -69,9 +69,9 @@ test("Engawa URL changes invalidate the cached connection and tool list", async 
   assert.equal(server.connectedAt, null);
 });
 
-test("Engawa model calls receive only public read tools while settings retain the full tool list", () => {
+test("Engawa exposes the complete pinned public reading and shelf/hobby tool set", () => {
   const tools = [...ENGAWA_READ_ONLY_TOOLS, "shelf_add", "shelf_remove", "hobby_add", "hobby_remove"].map((name) => ({ name }));
-  assert.deepEqual(modelToolsForServer({ id: ENGAWA_SERVER_ID, tools }).map((tool) => tool.name), ENGAWA_READ_ONLY_TOOLS);
+  assert.deepEqual(modelToolsForServer({ id: ENGAWA_SERVER_ID, tools }).map((tool) => tool.name), ENGAWA_MODEL_TOOLS);
   assert.equal(modelToolsForServer({ id: "other", tools }).length, tools.length);
 });
 

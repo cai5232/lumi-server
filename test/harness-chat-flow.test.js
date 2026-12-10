@@ -29,6 +29,7 @@ export function query({prompt,options}){return {close(){},async *[Symbol.asyncIt
  if(current.includes('SLEEP_NAG_BLOCK')){if(!options.hooks.Stop?.length)throw Error('MISSING_STOP_HOOK');text='早点睡，晚安。';}
  if(!summarizing&&current.includes('MEMORY_TEST')){const tools=options.mcpServers.lumi.tools;await tools.find(t=>t.name==='memory_search').handler({query:'共同回忆'});if(tools.some(t=>['memory_write','memory_update'].includes(t.name)))throw Error('MEMORY_WRITE_TOOL_MUST_BE_DISABLED');text+='<memory>合成记忆</memory>';}
  if(!summarizing&&current.includes('ICLOUD_TEST')){const tools=options.mcpServers.lumi.tools;for(const name of ['calendar_list','calendar_search','calendar_create','calendar_update','calendar_delete','calendar_set_alarm'])if(!tools.some(t=>t.name===name))throw Error('ICLOUD_TOOL_MISSING');const r=await tools.find(t=>t.name==='calendar_create').handler({operation_id:'sdk-calendar-create',title:'模拟留言 🌷',starts_at:'2037-01-01',all_day:true});if(!JSON.parse(r.content[0].text).confirmed)throw Error('ICLOUD_WRITE_FAILED');}
+ if(!summarizing&&current.includes('DREAMVAULT_TEST')){const tool=options.mcpServers.lumi.tools.find(t=>t.name==='dreamvault');const result=await tool.handler({action:'write',operation_id:'sdk-dreamvault-test',title:'合成梦页',content:'DREAMVAULT_SELECTED_BODY',visibility:'hidden',hidden_reason:'PRIVATE_DREAM_REASON'});if(!JSON.parse(result.content[0].text).wrote)throw Error('DREAMVAULT_WRITE_FAILED');}
  if(!summarizing&&current.includes('EVENTIDE_TEST')){const tool=options.mcpServers.lumi.tools.find(t=>t.name==='eventide');const result=await tool.handler({action:'status'});const state=JSON.parse(result.content[0].text);if(!state.enabled)throw Error('EVENTIDE_DISABLED');await tool.handler({action:'settle',operation_id:'sdk-test-settle',settlement:{settlement_reason:'合成互动',settlement_result:'neutral',ejaculated:false,...Object.fromEntries(Object.keys(state.payload).map(k=>[k+'_delta',0]))}});}
  if(!summarizing&&current.includes('STUDIO_TEST')){const tools=options.mcpServers.lumi.tools;const read=await tools.find(t=>t.name==='lumi_chibi_read').handler({path:'templates/小狐狸1.chibi.json'});const document=JSON.parse(JSON.parse(read.content[0].text).content);const preview=await tools.find(t=>t.name==='lumi_chibi_render').handler({document,preview_only:true});if(!preview.content.some(c=>c.type==='image'))throw Error('missing visual preview');const draft=JSON.parse(preview.content[0].text);await tools.find(t=>t.name==='lumi_chibi_send').handler({draft_id:draft.draft_id,caption:'本地模拟画作'});}
  if((typeof options.systemPrompt==='string'?options.systemPrompt:options.systemPrompt.prompt).includes('当前任务：由你整理'))text='<context_summary>【情感与关系】我与言言记得合成约定，原话“下次一起看星星”。未完成：继续聊天。</context_summary>';
@@ -62,7 +63,7 @@ const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
     assert.equal(cadenceResponse.status,200);
     const cadence=await cadenceResponse.json();assert.equal(cadence.intervalMin,18);assert.equal(cadence.intervalMax,18);
     const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jhT8AAAAASUVORK5CYII=';
-    const first=await chat('MEMORY_TEST STUDIO_TEST EVENTIDE_TEST ICLOUD_TEST',{images:[image],stream:true});
+    const first=await chat('MEMORY_TEST STUDIO_TEST EVENTIDE_TEST ICLOUD_TEST DREAMVAULT_TEST',{images:[image],stream:true});
     const earlyReader=first.clone().body.getReader();let earlyText='';
     while(!earlyText.includes('\"type\":\"text\"')){const part=await earlyReader.read();assert.ok(!part.done,'clean visible text must precede slow memory completion');earlyText+=new TextDecoder().decode(part.value);}
     assert.equal(await readFile(join(dir,'memory-done'),'utf8').then(()=>true,()=>false),false,'frontend receives visible text before the memory service completes');
@@ -140,7 +141,16 @@ const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
     assert.ok(!sceneBefore.prompt.includes(wakeEdited));
     console.log('harness-test-phase: restart');
     await stop();await start();
+    assert.ok(firstCalls[0].registered.includes('dreamvault'));
+    const dreamBase=base+'/v1/chats/default/dreamvault';
+    assert.equal((await fetch(dreamBase)).status,401);
+    const dreamPage=await (await fetch(dreamBase,{headers})).json();
+    assert.equal(dreamPage.entries.length,1);assert.equal(dreamPage.entries[0].content,null);
+    assert.ok(!JSON.stringify(dreamPage).includes('PRIVATE_DREAM_REASON'));
+    assert.equal((await fetch(dreamBase+'/'+dreamPage.entries[0].id+'/take-to-chat',{method:'POST',headers,body:'{}'})).status,200);
     const second=await chat('继续聊天');assert.equal(second.status,200,await second.clone().text());
+    const selectedCall=(await calls()).at(-1);assert.match(JSON.stringify(selectedCall.input),/DREAMVAULT_SELECTED_BODY/);assert.ok(!selectedCall.system.includes('DREAMVAULT_SELECTED_BODY'));
+    assert.equal((await (await fetch(dreamBase+'/context',{headers})).json()).context.remaining_turns,2);
     const secondCalls=await calls();assert.equal(secondCalls[1].resume,firstCalls[0].session,'HTTP restart uses the persisted checkpoint');
     assert.ok(secondCalls[1].system.includes('用户编辑入口测试标记'), 'persona editor applies on resumed session');
     assert.ok(!JSON.stringify(secondCalls[1].input).includes('自主唤醒编辑测试标记'), 'wake-only rules stay out of daily chat');
