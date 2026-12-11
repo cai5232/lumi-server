@@ -151,3 +151,37 @@ test('unsupported endpoints and upstream errors surface explicit errors, never s
     } finally { await capture.close(); }
   });
 });
+
+for (const terminator of ['done', 'eof']) {
+  test(`stream preserves usage-only trailer after finish_reason (${terminator})`, async () => {
+    await withUpstream((req, res) => {
+      req.resume();
+      req.on('end', () => {
+        res.writeHead(200, { 'content-type': 'text/event-stream' });
+        res.write('data: {"id":"trailer","choices":[{"delta":{"content":"你好"}}]}\n\n');
+        res.write('data: {"choices":[{"delta":{},"finish_reason":"length"}]}\n\n');
+        setTimeout(() => {
+          res.write('data: {"choices":[],"usage":{"prompt_tokens":120,"completion_tokens":12,"prompt_tokens_details":{"cached_tokens":100}}}\n\n');
+          res.end(terminator === 'done' ? 'data: [DONE]\n\n' : '');
+        }, 15);
+      });
+    }, async port => {
+      const capture = await openHarnessRequestCapture({ baseURL: `http://127.0.0.1:${port}/api/v1`, key: 'trailer-key', protocol: 'openai' });
+      try {
+        const response = await fetch(`${capture.baseURL}/v1/messages`, {
+          method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': 'trailer-key' },
+          body: JSON.stringify(anthropicBody),
+        });
+        const text = await response.text();
+        const delta = JSON.parse(text.match(/event: message_delta\ndata: (.+)\n/)[1]);
+        assert.equal(delta.delta.stop_reason, 'max_tokens');
+        assert.equal(delta.usage.input_tokens, 20);
+        assert.equal(delta.usage.cache_read_input_tokens, 100);
+        assert.equal(delta.usage.output_tokens, 12);
+        assert.equal((text.match(/event: message_stop/g) || []).length, 1);
+        assert.deepEqual(capture.requests[0].upstreamUsage, { promptTokens: 120, completionTokens: 12, cacheReadReported: true, cachedTokens: 100 });
+        assert.ok(capture.requests[0].durationToCompletionMs >= capture.requests[0].durationToFirstChunkMs);
+      } finally { await capture.close(); }
+    });
+  });
+}

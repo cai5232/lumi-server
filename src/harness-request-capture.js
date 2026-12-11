@@ -102,7 +102,16 @@ async function forwardOpenAI(req,res,bytes,entry,{upstream,basePath,key}) {
     }
     if(openaiBody.stream){
       res.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-cache',connection:'keep-alive'});
-      pipeOpenAIStreamAsAnthropic(incoming,res,{model:openaiBody.model});
+      incoming.once('data',()=>{if(entry)entry.durationToFirstChunkMs=Date.now()-started;});
+      pipeOpenAIStreamAsAnthropic(incoming,res,{model:openaiBody.model,onUsage:(_translated,raw)=>{
+        if(entry){
+          entry.durationToCompletionMs=Date.now()-started;
+          // Store numeric accounting only; never arbitrary upstream metadata.
+          entry.upstreamUsage={promptTokens:Number(raw?.prompt_tokens||0),completionTokens:Number(raw?.completion_tokens||0),
+            cacheReadReported:typeof raw?.prompt_tokens_details?.cached_tokens==='number',
+            cachedTokens:Number(raw?.prompt_tokens_details?.cached_tokens||0)};
+        }
+      }});
       res.on('close',()=>{if(!res.writableEnded)incoming.destroy();});
       return;
     }

@@ -131,6 +131,7 @@ export function pipeOpenAIStreamAsAnthropic(upstream, res, { model, onUsage = ()
   let blockIndex = -1;
   let usage = null;
   let stopped = false;
+  let stopReason = 'stop';
   const toolBlocks = new Map(); // openai tool_calls index -> anthropic block
 
   const startMessage = first => {
@@ -166,18 +167,19 @@ export function pipeOpenAIStreamAsAnthropic(upstream, res, { model, onUsage = ()
       delta: { stop_reason: ANTHROPIC_STOP[reason] || 'end_turn', stop_sequence: null },
       usage: finalUsage || { output_tokens: 0 } });
     sseWrite(res, 'message_stop', { type: 'message_stop' });
-    if (finalUsage) onUsage(finalUsage);
+    if (finalUsage) onUsage(finalUsage, usage);
     res.end();
   };
 
   upstream.on('data', chunk => {
+    if (stopped) return;
     buffer += chunk.toString('utf8');
     const events = buffer.split(/\r?\n\r?\n/);
     buffer = events.pop() || '';
     for (const raw of events) {
       const data = raw.split(/\r?\n/).filter(line => line.startsWith('data:')).map(line => line.slice(5).trim()).join('\n');
       if (!data) continue;
-      if (data === '[DONE]') { finish('stop'); continue; }
+      if (data === '[DONE]') { finish(stopReason); break; }
       let parsed;
       try { parsed = JSON.parse(data); } catch { continue; }
       if (parsed.error) {
@@ -216,10 +218,12 @@ export function pipeOpenAIStreamAsAnthropic(upstream, res, { model, onUsage = ()
           sseWrite(res, 'content_block_delta', { type: 'content_block_delta', index: block.index, delta: { type: 'input_json_delta', partial_json: String(call.function.arguments) } });
         }
       }
-      if (choice.finish_reason) finish(choice.finish_reason);
+      // With stream_options.include_usage the usage-only frame follows the
+      // finish_reason frame. Ending here loses the provider's cache accounting.
+      if (choice.finish_reason) stopReason = choice.finish_reason;
     }
   });
-  upstream.on('end', () => { if (!stopped) finish('stop'); });
+  upstream.on('end', () => { if (!stopped) finish(stopReason); });
   upstream.on('error', () => { if (!stopped) { if (!res.headersSent) { res.writeHead(502, { 'content-type': 'application/json' }); } res.end(JSON.stringify({ type: 'error', error: { type: 'api_error', message: 'Upstream stream failed' } })); stopped = true; } });
 }
 
