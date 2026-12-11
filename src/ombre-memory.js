@@ -41,20 +41,19 @@ export function createOmbreMemory({ baseUrl, token, timeoutMs = 8000 } = {}) {
     return String(result?.structuredContent?.result ?? result?.content?.map((part) => part.text || "").join("\n") ?? "");
   }
 
-  // breath_search prints one `[bucket_id:<id>]` header per hit, followed by the
-  // stored content and a `👣 Footprint：...` trailer line. Split on the headers;
-  // degrade notices like `[检索降级：...]` precede the first header and are dropped.
+  // Native search may prefix IDs with exact-id, date, pin, or semantic markers.
+  // These are transport headers; the stored Markdown is never rewritten.
   function parseBuckets(text) {
-    const buckets = [];
-    const sections = String(text).split(/^\[bucket_id:/m).slice(1);
-    for (const section of sections) {
-      const close = section.indexOf("]");
-      if (close < 0) continue;
-      const id = section.slice(0, close).trim();
-      const content = section.slice(close + 1).replace(/\n?👣 Footprint：[^\n]*\s*$/, "").trim();
-      if (id && content) buckets.push({ id, content });
-    }
-    return buckets;
+    const source = String(text);
+    const headers = [...source.matchAll(/^(?:(?:🛡️|📌|⚓)\s*)?(?:\[(?!bucket_id:)[^\]\r\n]*\]\s*)*\[bucket_id:([^\]\r\n]+)\][^\r\n]*(?:\r?\n|$)/gm)];
+    if (!headers.length && source.includes('[bucket_id:')) throw new Error('memory_result_format_mismatch');
+    return headers.map((header, index) => {
+      const end = headers[index + 1]?.index ?? source.length;
+      const content = source.slice(header.index + header[0].length, end)
+        .replace(/\n\n=== ombre:result-ids ===\n```json\n[\s\S]*?```\s*$/, '')
+        .replace(/\n?👣 Footprint：[^\n]*\s*$/, '').trim();
+      return { id: header[1].trim(), content };
+    }).filter(bucket => bucket.id && bucket.content);
   }
 
   return {
