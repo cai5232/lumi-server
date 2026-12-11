@@ -114,6 +114,14 @@ export function openNativeAlarms(file, now = Date.now) {
           !Object.values(state.tasks).some(pending)) return null;
       return { token: device.pushToken, environment: device.pushEnvironment };
     },
+    clearPushToken() {
+      return transaction(state => {
+        if (!state.device?.pushToken) return false;
+        delete state.device.pushToken;
+        delete state.device.pushEnvironment;
+        return true;
+      });
+    },
     register(input) {
       return transaction(state => {
         const deviceID = normalizeID(input.deviceID);

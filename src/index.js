@@ -1834,7 +1834,12 @@ async function notifyNativeAlarmDevice() {
     const device = await nativeAlarms.pushTarget();
     if (!device) { nextAlarmPushAt = 0; return; }
     const result = await sendAPNs(device, "", { kind: "native_alarm_sync" }, false, true);
-    if (result.status >= 300) console.warn(`[native-alarm] APNs HTTP ${result.status}`);
+    if (result.status === 400 && /BadDeviceToken/.test(result.body || "")) {
+      // Token is permanently invalid (app reinstall, token churn). Drop it so we
+      // stop waking Apple every minute; the iPhone re-registers on next launch.
+      await nativeAlarms.clearPushToken();
+      console.warn("[native-alarm] APNs BadDeviceToken: stored push token cleared, awaiting re-registration");
+    } else if (result.status >= 300) console.warn(`[native-alarm] APNs HTTP ${result.status}`);
   } catch (error) { console.warn(`[native-alarm] wake attempt failed: ${error.message}`); }
 }
 
