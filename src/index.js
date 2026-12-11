@@ -6479,6 +6479,13 @@ const server = createServer(async (req, res) => {
         activeChatThreads.delete(id);
       }
     }
+    const historyRevisionMatch = url.pathname.match(/^\/v1\/chats\/([^/]+)\/history-revision$/);
+    if (historyRevisionMatch && req.method === "GET") {
+      if (!pushRequestAuthorized(req)) return send(res, 401, {error:"unauthorized"});
+      const thread = await chatHistoryReader.thread(decodeURIComponent(historyRevisionMatch[1]));
+      res.setHeader("Cache-Control", "no-store");
+      return send(res, 200, {lastMessageID: thread?.messages.at(-1)?.id || null});
+    }
     const jobMatch = url.pathname.match(/^\/v1\/chats\/([^/]+)\/requests\/([a-zA-Z0-9_-]{8,128})$/);
     if (jobMatch && req.method === "GET") {
       if (!pushRequestAuthorized(req)) return send(res, 401, {error:"unauthorized"});

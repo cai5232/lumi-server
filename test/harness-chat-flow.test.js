@@ -364,6 +364,33 @@ const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
     const switchedReply=await chat('PROTOCOL_WRAPPER_TEST');assert.equal(switchedReply.status,200,await switchedReply.clone().text());
     const shown=await switchedReply.json();assert.equal(shown.assistantMessage.content,'干净正文。');
     const switchedCall=(await calls()).at(-1);assert.equal(switchedCall.model,'k3');assert.equal(switchedCall.resume,busyCall.session,'next model uses the existing session');
+    {
+    console.log('harness-test-phase: disconnected-stream-recovery');
+    const revisionURL=base+'/v1/chats/default/history-revision';
+    assert.equal((await fetch(revisionURL)).status,401);
+    const priorRevision=await (await fetch(revisionURL,{headers})).json();
+    const requestID='disconnect-test-12345';
+    const beforeDisconnect=(await calls()).length;
+    const controller=new AbortController();
+    const interrupted=fetch(base+'/v1/chats/default/messages',{method:'POST',headers:{...headers,'idempotency-key':requestID},signal:controller.signal,body:JSON.stringify({content:'SDK_SWITCH_WHILE_BUSY',stream:true})}).then(async r=>{await r.text();},()=>{}).catch(()=>{});
+    for(let i=0;i<200&&(await calls()).length===beforeDisconnect;i++)await new Promise(r=>setTimeout(r,10));
+    assert.equal((await calls()).length,beforeDisconnect+1);
+    controller.abort();await interrupted;
+    let recovered;
+    for(let i=0;i<300;i++){
+      const revision=await(await fetch(revisionURL,{headers})).json();
+      if(revision.lastMessageID!==priorRevision.lastMessageID){recovered=revision;break;}
+      await new Promise(r=>setTimeout(r,20));
+    }
+    assert.ok(recovered,'generation must persist after client disconnect');
+    const recoveredPage=await(await fetch(base+'/v1/chats/default?limit=100',{headers})).json();
+    const recoveredUser=recoveredPage.messages.find(m=>m.requestId===requestID);
+    assert.ok(recoveredUser,'recovery exposes the request receipt to reconcile the optimistic bubble');
+    assert.equal(recoveredPage.messages.at(-1).id,recovered.lastMessageID);
+    assert.equal((await calls()).length,beforeDisconnect+1,'read-only recovery never repeats generation');
+    await stop();await start();
+    assert.equal((await(await fetch(revisionURL,{headers})).json()).lastMessageID,recovered.lastMessageID,'reopening after backend restart retains completed reply');
+    }
     const changed=await fetch(base+'/v1/chats/default/runtime',{method:'PUT',headers,body:JSON.stringify({runtime:'api'})});assert.equal(changed.status,200);
     assert.equal((await changed.json()).runtime,'api');
   } finally {await stop();await rm(dir,{recursive:true,force:true});}
