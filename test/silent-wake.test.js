@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
-import { DEFAULT_WAKE_MINUTES, SILENT_WAKE_TOKEN, wakeOutcome, wakeSessionScope } from '../src/sentinel-follow-up.js';
+import { DEFAULT_WAKE_MINUTES, SILENT_WAKE_TOKEN, wakeOutcome, wakeSessionScope, wakeIntervalMinutes } from '../src/sentinel-follow-up.js';
 const source = await readFile(new URL('../src/index.js', import.meta.url), 'utf8');
 const extract = name => {
   const start = source.indexOf(`async function ${name}(`);
@@ -15,7 +15,7 @@ function fixture(response = {content:SILENT_WAKE_TOKEN}) {
   const receipt={key:'default:chat',runId:'turn'};
   let generations=0;
   const context={
-    Date, AbortController, console, DEFAULT_WAKE_MINUTES,wakeOutcome,
+    Date, AbortController, console, DEFAULT_WAKE_MINUTES,wakeOutcome,wakeIntervalMinutes,
     backgroundPulseInFlight:false,proactiveSettings:settings, proactiveDiagnostics:{checks:0,attempts:0},
     activeChatThreads:new Set(),pendingForegroundChats:new Set(),foregroundCalls:new Set(),sentinelGenerationControllers:new Map(),
     sharedEmotionState:{drives:{}},soloSettings:{enabled:false},screenPeekRequests:new Map(),
@@ -39,7 +39,7 @@ function fixture(response = {content:SILENT_WAKE_TOKEN}) {
 
 test('silent protocol accepts codeword or none, ignores thinking mentions, fixes interval and disables model follow-ups',()=>{
   for(const generated of [{silentWake:true,content:'',htmlContent:SILENT_WAKE_TOKEN},{content:SILENT_WAKE_TOKEN},{content:'正文'+SILENT_WAKE_TOKEN,sentinelDecision:{action:'message'}},{content:'ignored',sentinelDecision:{action:'none',nextWakeMinutes:999,followUpMinutes:1,followUpAction:'message'}}]) {
-    assert.deepEqual(wakeOutcome(generated,['message','none']),{action:'none',nextWakeMinutes:18,followUp:null,silent:true});
+    assert.deepEqual(wakeOutcome(generated,['message','none']),{action:'none',nextWakeMinutes:18,nextWakeSource:'settings',followUp:null,silent:true});
   }
   assert.equal(wakeOutcome({content:'想给你看看',modelContent:`<thinking>${SILENT_WAKE_TOKEN}</thinking>想给你看看`},['message','none']).action,'message');
   assert.equal(wakeOutcome({content:'不要打扰'},['none']).action,'none');
@@ -92,4 +92,32 @@ test('SDK wake shares primary chat Session scope; calls, desktop and native ACP 
   assert.equal(wakeSessionScope({proactive:true,runtime:'kimi-acp'}),'wake');
   assert.equal(wakeSessionScope({callMode:true,runtime:'kimi-harness'}),'call');
   assert.equal(wakeSessionScope({desktopCompanion:true,runtime:'kimi-harness'}),'desktop');
+});
+
+test('AI-selected cadence schedules both visible and quiet wakes and survives scheduler restart',async()=>{
+  for(const silent of [true,false]){
+    const f=fixture({content:silent?SILENT_WAKE_TOKEN:'想分享一件事。',sentinelDecision:{action:silent?'none':'message',nextWakeMinutes:43}});
+    Object.assign(f.settings,{scheduleMode:'ai',intervalMin:29,intervalMax:29});
+    const now=Date.now();await f.context.runBackgroundPulse();
+    assert.equal(f.generations(),1);assert.equal(f.thread.activity.nextWakeSource,'ai');
+    assert.ok(Date.parse(f.thread.activity.nextWakeAt)>=now+43*60000);
+    assert.ok(Date.parse(f.thread.activity.nextWakeAt)<=Date.now()+43*60000);
+    assert.equal(f.pushes.length,silent?0:1);
+    const restored=fixture();Object.assign(restored.thread,f.persisted[0]);Object.assign(restored.settings,f.settings);
+    await restored.context.runBackgroundPulse();assert.equal(restored.generations(),0);
+  }
+});
+
+test('custom fixed cadence ignores AI time and failure uses configured fallback without model retry',async()=>{
+  const fixed=fixture({content:'看看这个。',sentinelDecision:{nextWakeMinutes:777}});
+  Object.assign(fixed.settings,{scheduleMode:'fixed',intervalMin:11,intervalMax:11});
+  await fixed.context.runBackgroundPulse();
+  assert.ok(Date.parse(fixed.thread.activity.nextWakeAt)>Date.now()+10*60000);
+  assert.ok(Date.parse(fixed.thread.activity.nextWakeAt)<=Date.now()+11*60000);
+  assert.equal(fixed.thread.activity.nextWakeSource,'settings');
+  const failed=fixture();Object.assign(failed.settings,{scheduleMode:'ai',intervalMin:37,intervalMax:37});
+  failed.context.generateReply=async()=>{throw Error('synthetic outage');};
+  await failed.context.runBackgroundPulse();
+  assert.ok(Date.parse(failed.thread.activity.nextWakeAt)>Date.now()+36*60000);
+  assert.equal(failed.thread.activity.nextWakeSource,'settings');assert.equal(failed.pushes.length,0);
 });

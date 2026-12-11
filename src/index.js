@@ -78,7 +78,7 @@ import { ENGAWA_MODEL_TOOLS, ENGAWA_SERVER_ID, McpClientStore, callMcpTool, conn
 import { calendarEnvironment, calendarTool, calendarTools, calendarRoute, applyCalendarMessage, markCalendarChangesSeen } from "./calendar.js";
 import { createMusicService } from "./music.js";
 import { capturePromiseAlarm, promiseAlarmAuthorized, promiseAlarmContext, promiseAlarmEnabled, proxyPromiseAlarm, startPromiseAlarm, stopPromiseAlarm } from "./promise-alarm.js";
-import { DEFAULT_WAKE_MINUTES, SILENT_WAKE_TOKEN, wakeOutcome, wakeSessionScope, wakeIntervalMinutes } from "./sentinel-follow-up.js";
+import { DEFAULT_WAKE_MINUTES, SILENT_WAKE_TOKEN, wakeOutcome, wakeSessionScope, wakeIntervalMinutes, normalizeWakeSettings, parseWakeScheduleUpdate, wakeScheduleInstruction } from "./sentinel-follow-up.js";
 import { createStickerStore, stickerMessageForModel } from "./stickers.js";
 import { createDesktopCompanionService } from "./desktop-companion.js";
 import { applyLiveAttentionUpdate, buildLiveAttentionContext } from "./live-attention.js";
@@ -262,7 +262,7 @@ let keepaliveDone = Promise.resolve();
 let finishKeepalive = null;
 let chatRequestsInFlight = 0;
 const cacheStats = { modelCalls: 0, cacheReadTokens: 0, cacheWriteTokens: 0, memorySearches: 0, memoryCacheHits: 0, memoryResults: 0, memoryLastError: "", lastUsage: {} };
-const proactiveSettings = { enabled: false, dnd: false, lastPhoneCallDate: null, threadId: "default", message: "有一段时间没聊了，结合我们的上下文自然地来找我说句话。", intervalMin: DEFAULT_WAKE_MINUTES, intervalMax: DEFAULT_WAKE_MINUTES, nextDueAt: null, scheduledForUserMessageId: null, lastNudgedForUserMessageId: null, actions: { message: true, phone: true, screen: false } };
+const proactiveSettings = { scheduleMode: "fixed", enabled: false, dnd: false, lastPhoneCallDate: null, threadId: "default", message: "有一段时间没聊了，结合我们的上下文自然地来找我说句话。", intervalMin: DEFAULT_WAKE_MINUTES, intervalMax: DEFAULT_WAKE_MINUTES, nextDueAt: null, scheduledForUserMessageId: null, lastNudgedForUserMessageId: null, actions: { message: true, phone: true, screen: false } };
 const soloSettings = { enabled: true, mode: "mix", desireThreshold: 0.78, idleMinutes: 30, touchDecayMinutes: 30, cooldownMinutes: 60 };
 let soloMetrics = [];
 const activeSoloRuns = new Map();
@@ -511,7 +511,7 @@ function ensureProactive(thread) {
     thread.proactive = { enabled: false, threadId: thread.id, message: "有一段时间没聊了，结合我们的上下文自然地来找我说句话。", intervalMin: DEFAULT_WAKE_MINUTES, intervalMax: DEFAULT_WAKE_MINUTES, nextDueAt: null, scheduledForUserMessageId: null, actions: { message: true, phone: true, screen: false } };
   }
   if (!thread.proactive.actions || typeof thread.proactive.actions !== "object") thread.proactive.actions = { message: true, phone: true, screen: false };
-  thread.proactive.intervalMin = thread.proactive.intervalMax = DEFAULT_WAKE_MINUTES;
+  Object.assign(thread.proactive, normalizeWakeSettings(thread.proactive));
   return thread.proactive;
 }
 
@@ -732,7 +732,7 @@ async function generateSentinelWake(thread, sceneTriggers = []) {
     customProvider: route.customProvider || null
   });
   const decision = generated.sentinelDecision || {};
-  const { action, nextWakeMinutes, followUp } = wakeOutcome(generated, allowedActions);
+  const { action, nextWakeMinutes, nextWakeSource, followUp } = wakeOutcome(generated, allowedActions, proactive);
   thread.lastMeasuredInputTokens = generated.measuredInputTokens;
   return {
     message: { id: randomUUID(), role: "assistant", content: action === "none" ? "" : generated.content || "我刚刚想到你，想来找你说说话。", toolCalls: generated.toolCalls || [], thinking: generated.thinking, modelContent: generated.modelContent, precedingUserModelContent: generated.userModelContent, contentType: "sentinel", htmlContent: generated.htmlContent || null, htmlTitle: generated.htmlTitle || null, createdAt: new Date().toISOString() },
@@ -740,7 +740,7 @@ async function generateSentinelWake(thread, sceneTriggers = []) {
     compactionRoute: route,
     actionReason: typeof decision.actionReason === "string" ? decision.actionReason.trim() : "",
     callOpening: typeof decision.callOpening === "string" ? decision.callOpening.trim() : "",
-    nextWakeMinutes,
+    nextWakeMinutes, nextWakeSource,
     harnessReceipt: generated.harnessReceipt,
     followUp,
     hasSceneReply: Boolean(generated.content?.trim() || generated.htmlContent),
@@ -1182,7 +1182,7 @@ async function runBackgroundPulse() {
           activity.followUp = null;
           if (regularWakeDue) {
             activity.nextWakeAt = new Date(Date.now() + wake.nextWakeMinutes * 60_000).toISOString();
-            activity.nextWakeSource = "ai";
+            activity.nextWakeSource = wake.nextWakeSource;
             proactive.nextDueAt = activity.nextWakeAt;
           }
           proactiveDiagnostics.lastSuccessAt = new Date(now).toISOString();
@@ -1281,8 +1281,8 @@ async function runBackgroundPulse() {
         activity.lastWakeAt = wake.message.createdAt;
         activity.followUp = null;
         if (regularWakeDue) {
-          activity.nextWakeAt = new Date(Date.now() + DEFAULT_WAKE_MINUTES * 60_000).toISOString();
-          activity.nextWakeSource = "settings";
+          activity.nextWakeAt = new Date(Date.now() + wake.nextWakeMinutes * 60_000).toISOString();
+          activity.nextWakeSource = wake.nextWakeSource;
         }
         proactive.nextDueAt = activity.nextWakeAt;
         finishWakeRecord(wakeEvent, wakeStartedAt, activity.nextWakeAt, wakeSteps);
@@ -1297,8 +1297,8 @@ async function runBackgroundPulse() {
         // A malformed model response must not be presented as an AI decision
         // or retried (and billed) on every 15-second pulse.
         if (regularWakeDue) {
-          activity.nextWakeAt = new Date(Date.now() + DEFAULT_WAKE_MINUTES * 60_000).toISOString();
-          activity.nextWakeSource = "ai";
+          activity.nextWakeAt = new Date(Date.now() + wakeIntervalMinutes(proactive.intervalMin) * 60_000).toISOString();
+          activity.nextWakeSource = "settings";
           proactive.nextDueAt = activity.nextWakeAt;
         }
         threadChanged = true;
@@ -1604,7 +1604,7 @@ async function loadProactiveSettings() {
   catch (error) { if (error?.code !== "ENOENT") console.warn(`proactive settings unavailable: ${error.message}`); }
   if (!proactiveSettings.actions || typeof proactiveSettings.actions !== "object") proactiveSettings.actions = { message: true, phone: true, screen: false };
   proactiveSettings.dnd = Boolean(proactiveSettings.dnd);
-  proactiveSettings.intervalMin = proactiveSettings.intervalMax = DEFAULT_WAKE_MINUTES;
+  Object.assign(proactiveSettings, normalizeWakeSettings(proactiveSettings));
   if (typeof proactiveSettings.lastPhoneCallDate !== "string") proactiveSettings.lastPhoneCallDate = null;
 }
 
@@ -3608,7 +3608,7 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
     ? new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(wakeAt))
     : "未安排";
   const sentinelStatus = !proactive && proactiveConfig.enabled
-    ? promptTemplate("sentinel-status-01", [activity.mode === "sleeping" ? "睡眠中" : "哨兵待命", wakeTime, activity.nextWakeSource === "ai" ? "AI 已决定" : activity.nextWakeSource === "settings" ? "用户设置的首次静默时长" : "当前没有有效安排"])
+    ? promptTemplate("sentinel-status-01", [activity.mode === "sleeping" ? "睡眠中" : "哨兵待命", wakeTime, activity.nextWakeSource === "ai" ? "AI 已决定" : activity.nextWakeSource === "settings" ? "用户设置的间隔（固定模式或首次／兜底安排）" : "当前没有有效安排"])
     : "";
   // Sent-mail records are historical context. Include them only when this
   // turn explicitly discusses email, rather than replaying them on every reply.
@@ -3654,7 +3654,8 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
     : "";
   const sleepingMessages = sleepInboxContext(thread);
   // Pass only the active action values. User-managed system instructions define behavior.
-  const wakeDecisionFormat = promptTemplate("wake-fixed-silent", [wakeFindingsPrompt, DEFAULT_WAKE_MINUTES, tagTexts["wake-silent"]]);
+  const wakeDecisionFormat = promptTemplate("wake-fixed-silent", [wakeFindingsPrompt, DEFAULT_WAKE_MINUTES, tagTexts["wake-silent"]]) +
+    (proactive ? wakeScheduleInstruction(proactiveSettings.threadId === thread.id ? proactiveSettings : ensureProactive(thread)) : "");
   let proactiveDirective = wakeSceneTriggers?.length
     ? promptTemplate("autonomy", [wakeDecisionFormat])
     : proactive
@@ -5571,13 +5572,17 @@ const server = createServer(async (req, res) => {
     if (url.pathname === "/v1/settings/proactive" && req.method === "PUT") {
       const input = await body(req);
       if (typeof input.enabled !== "boolean") return send(res, 400, { error: "enabled_must_be_boolean" });
-      const requestedMin = Number(input.intervalMin);
-      const requestedMax = Number(input.intervalMax ?? requestedMin);
-      if (!Number.isFinite(requestedMin) || !Number.isFinite(requestedMax) || requestedMin < 10 || requestedMax < requestedMin || requestedMax > 1440) return send(res, 400, { error: "invalid_interval_minutes" });
-      const min = DEFAULT_WAKE_MINUTES;
-      const max = DEFAULT_WAKE_MINUTES;
+      let schedule;
+      try { schedule = parseWakeScheduleUpdate(input, proactiveSettings); }
+      catch (error) { return send(res, 400, { error: error.message }); }
+      const min = schedule.intervalMin;
+      const max = min;
+      const targetID = typeof input.threadId === "string" && input.threadId ? input.threadId : "default";
+      const timingChanged = proactiveSettings.scheduleMode !== schedule.scheduleMode ||
+        proactiveSettings.intervalMin !== min || proactiveSettings.enabled !== input.enabled || proactiveSettings.threadId !== targetID;
+      proactiveSettings.scheduleMode = schedule.scheduleMode;
       proactiveSettings.enabled = input.enabled;
-      proactiveSettings.dnd = input.dnd === true;
+      if (typeof input.dnd === "boolean") proactiveSettings.dnd = input.dnd;
       proactiveSettings.threadId = typeof input.threadId === "string" && input.threadId ? input.threadId : "default";
       proactiveSettings.message = typeof input.message === "string" ? input.message.slice(0, 1000) : "";
       if (input.actions && typeof input.actions === "object") proactiveSettings.actions = { message: input.actions.message !== false, phone: input.actions.phone !== false, screen: input.actions.screen === true };
@@ -5585,7 +5590,6 @@ const server = createServer(async (req, res) => {
       proactiveSettings.intervalMax = max;
       proactiveSettings.scheduledForUserMessageId = null;
       const threads = await readThreads();
-      const targetID = proactiveSettings.threadId;
       const thread = threads[targetID] || (threads[targetID] = { id: targetID, title: "新聊天", messages: [] });
       const activity = ensureActivity(thread);
       const threadProactive = ensureProactive(thread);
@@ -5595,12 +5599,16 @@ const server = createServer(async (req, res) => {
         message: proactiveSettings.message,
         intervalMin: min,
         intervalMax: max,
+        scheduleMode: schedule.scheduleMode,
         actions: proactiveSettings.actions
       });
-      activity.nextWakeAt = proactiveSettings.enabled
-        ? new Date(Date.now() + min * 60_000).toISOString()
-        : null;
-      activity.nextWakeSource = proactiveSettings.enabled ? "settings" : null;
+      if (!proactiveSettings.enabled) {
+        activity.nextWakeAt = null;
+        activity.nextWakeSource = null;
+      } else if (timingChanged || !Number.isFinite(Date.parse(activity.nextWakeAt || ""))) {
+        activity.nextWakeAt = new Date(Date.now() + min * 60_000).toISOString();
+        activity.nextWakeSource = "settings";
+      }
       threadProactive.nextDueAt = activity.nextWakeAt;
       proactiveSettings.nextDueAt = activity.nextWakeAt;
       await saveThreads(threads);
@@ -5857,7 +5865,7 @@ const server = createServer(async (req, res) => {
         proactiveSettings.enabled = Boolean(input.enabled);
         proactiveSettings.threadId = input.threadId || "default";
         if (typeof input.message === "string" && input.message.trim()) proactiveSettings.message = input.message.trim();
-        proactiveSettings.intervalMin = proactiveSettings.intervalMax = DEFAULT_WAKE_MINUTES;
+        Object.assign(proactiveSettings, normalizeWakeSettings(proactiveSettings));
         if (input.actions && typeof input.actions === "object") proactiveSettings.actions = { message: input.actions.message !== false, phone: input.actions.phone !== false, screen: input.actions.screen === true };
         if (typeof input.dnd === "boolean") proactiveSettings.dnd = input.dnd;
         if (!proactiveSettings.enabled) proactiveSettings.nextDueAt = null;

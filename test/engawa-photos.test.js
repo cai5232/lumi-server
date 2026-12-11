@@ -72,7 +72,8 @@ test('autonomous wakes retain the photo card and next wake plan in the saved ass
   assert.equal(wake.message.htmlContent, card.htmlContent);
   assert.equal(wake.message.htmlTitle, card.htmlTitle);
   assert.equal(wake.message.content, '想给你看。');
-  assert.equal(wake.nextWakeMinutes, 18);
+  assert.equal(wake.nextWakeMinutes, 60);
+  assert.equal(wake.nextWakeSource, "settings");
 });
 
 for (const format of ['openai', 'anthropic']) test(`${format} model can browse Engawa, select a real image, and produce a card without a client update`, async () => {
