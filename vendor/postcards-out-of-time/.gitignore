@@ -1,0 +1,10 @@
+.DS_Store
+.build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+__pycache__/
+.swiftpm/
+server/data/
+server/settings.env
+server/about.md

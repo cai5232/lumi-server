@@ -1,0 +1,1430 @@
+{
+ "now": 1796860800000,
+ "letters": [
+  {
+   "id": "kambara",
+   "state": "opened",
+   "sent": 1795875840000,
+   "arrive": 1795902624000,
+   "env": {
+    "paper": "wa",
+    "seal": "chop",
+    "sealName": "zhuhong",
+    "sealGlyph": "雪",
+    "sealColor": [
+     "#9e2a1e",
+     "#d0553c"
+    ],
+    "dark": false,
+    "ring": "蒲原",
+    "mid": "1833",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": true
+   },
+   "stamp": "art/kambara_stamp.jpg",
+   "art": "art/kambara_s.jpg",
+   "place": "蒲原 · 驿道上",
+   "era": "隆冬 傍晚",
+   "time": "大雪，没有风",
+   "year": 1833
+  },
+  {
+   "id": "rhone",
+   "state": "opened",
+   "sent": 1795642560000,
+   "arrive": 1795669344000,
+   "env": {
+    "paper": "victorian",
+    "seal": "wax",
+    "sealName": "jin",
+    "sealGlyph": "R",
+    "sealColor": [
+     "#b98a2e",
+     "#e2bd68"
+    ],
+    "dark": false,
+    "ring": "阿尔勒",
+    "mid": "1888",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/rhone_stamp.jpg",
+   "art": "art/rhone_s.jpg",
+   "place": "阿尔勒 · 罗讷河边",
+   "era": "九月 夜里",
+   "time": "晴，星星都在",
+   "year": 1888
+  },
+  {
+   "id": "wave",
+   "state": "opened",
+   "sent": 1795409280000,
+   "arrive": 1795436064000,
+   "env": {
+    "paper": "lacquer",
+    "seal": "chop",
+    "sealName": "zhuhong",
+    "sealGlyph": "海",
+    "sealColor": [
+     "#9e2a1e",
+     "#d0553c"
+    ],
+    "dark": true,
+    "ring": "神奈川",
+    "mid": "1831",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": true
+   },
+   "stamp": "art/wave_stamp.jpg",
+   "art": "art/wave_s.jpg",
+   "place": "神奈川 · 外海",
+   "era": "初春 早上",
+   "time": "浪高，远处是晴的",
+   "year": 1831
+  },
+  {
+   "id": "delft",
+   "state": "opened",
+   "sent": 1795176000000,
+   "arrive": 1795202784000,
+   "env": {
+    "paper": "venice",
+    "seal": "wax",
+    "sealName": "dianqing",
+    "sealGlyph": "D",
+    "sealColor": [
+     "#1d3a5f",
+     "#3d6aa0"
+    ],
+    "dark": false,
+    "ring": "代尔夫特",
+    "mid": "1661",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/delft_stamp.jpg",
+   "art": "art/delft_s.jpg",
+   "place": "代尔夫特 · 从码头看过去",
+   "era": "五月 早上七点",
+   "time": "云在走，太阳在后头",
+   "year": 1661
+  },
+  {
+   "id": "hunters",
+   "state": "opened",
+   "sent": 1794942720000,
+   "arrive": 1794969504000,
+   "env": {
+    "paper": "illum",
+    "seal": "wax",
+    "sealName": "shenhong",
+    "sealGlyph": "B",
+    "sealColor": [
+     "#5e1414",
+     "#9c2b22"
+    ],
+    "dark": false,
+    "ring": "佛兰德斯",
+    "mid": "1565",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/hunters_stamp.jpg",
+   "art": "art/hunters_s.jpg",
+   "place": "佛兰德斯 · 冻住的池塘上头",
+   "era": "一月 快天黑",
+   "time": "冷得结实",
+   "year": 1565
+  },
+  {
+   "id": "rail",
+   "state": "opened",
+   "sent": 1794709440000,
+   "arrive": 1794736224000,
+   "env": {
+    "paper": "kraft",
+    "seal": "wax",
+    "sealName": "mohei",
+    "sealGlyph": "T",
+    "sealColor": [
+     "#1c1c20",
+     "#4a4a52"
+    ],
+    "dark": false,
+    "ring": "梅登黑德",
+    "mid": "1844",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/rail_stamp.jpg",
+   "art": "art/rail_s.jpg",
+   "place": "梅登黑德 · 新修的桥",
+   "era": "六月",
+   "time": "西边来的雨",
+   "year": 1844
+  },
+  {
+   "id": "paris",
+   "state": "opened",
+   "sent": 1794476160000,
+   "arrive": 1794502944000,
+   "env": {
+    "paper": "nouveau",
+    "seal": "wax",
+    "sealName": "zi",
+    "sealGlyph": "P",
+    "sealColor": [
+     "#4b2a5e",
+     "#80589a"
+    ],
+    "dark": false,
+    "ring": "巴黎",
+    "mid": "1877",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/paris_stamp.jpg",
+   "art": "art/paris_s.jpg",
+   "place": "巴黎 · 都柏林广场",
+   "era": "春天",
+   "time": "细雨",
+   "year": 1877
+  },
+  {
+   "id": "havre",
+   "state": "opened",
+   "sent": 1794242880000,
+   "arrive": 1794269664000,
+   "env": {
+    "paper": "chart",
+    "seal": "wax",
+    "sealName": "shenhong",
+    "sealGlyph": "M",
+    "sealColor": [
+     "#5e1414",
+     "#9c2b22"
+    ],
+    "dark": false,
+    "ring": "勒阿弗尔",
+    "mid": "1872",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/havre_stamp.jpg",
+   "art": "art/havre_s.jpg",
+   "place": "勒阿弗尔 · 老港",
+   "era": "十一月 七点刚过",
+   "time": "雾，一颗红太阳",
+   "year": 1872
+  },
+  {
+   "id": "skagen",
+   "state": "opened",
+   "sent": 1794009600000,
+   "arrive": 1794036384000,
+   "env": {
+    "paper": "frost",
+    "seal": "wax",
+    "sealName": "dianqing",
+    "sealGlyph": "S",
+    "sealColor": [
+     "#1d3a5f",
+     "#3d6aa0"
+    ],
+    "dark": false,
+    "ring": "斯卡恩",
+    "mid": "1893",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/skagen_stamp.jpg",
+   "art": "art/skagen_s.jpg",
+   "place": "斯卡恩 · 南海滩",
+   "era": "七月 天要黑不黑",
+   "time": "一点风也没有",
+   "year": 1893
+  },
+  {
+   "id": "ice",
+   "state": "opened",
+   "sent": 1793776320000,
+   "arrive": 1793803104000,
+   "env": {
+    "paper": "frost",
+    "seal": "wax",
+    "sealName": "mohei",
+    "sealGlyph": "N",
+    "sealColor": [
+     "#1c1c20",
+     "#4a4a52"
+    ],
+    "dark": false,
+    "ring": "北冰洋",
+    "mid": "1824",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/ice_stamp.jpg",
+   "art": "art/ice_s.jpg",
+   "place": "北冰洋 · 说不上是哪儿",
+   "era": "没有季节",
+   "time": "冷得没有声音",
+   "year": 1824
+  },
+  {
+   "id": "dnieper",
+   "state": "opened",
+   "sent": 1793543040000,
+   "arrive": 1793569824000,
+   "env": {
+    "paper": "starmap",
+    "seal": "wax",
+    "sealName": "taolv",
+    "sealGlyph": "K",
+    "sealColor": [
+     "#2f5d4a",
+     "#5f9a80"
+    ],
+    "dark": true,
+    "ring": "基辅",
+    "mid": "1880",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/dnieper_stamp.jpg",
+   "art": "art/dnieper_s.jpg",
+   "place": "基辅 · 第聂伯河上头",
+   "era": "夏天 过了半夜",
+   "time": "云上开了一个口",
+   "year": 1880
+  },
+  {
+   "id": "newyork",
+   "state": "opened",
+   "sent": 1793309760000,
+   "arrive": 1793336544000,
+   "env": {
+    "paper": "deco",
+    "seal": "wax",
+    "sealName": "zhuhong",
+    "sealGlyph": "V",
+    "sealColor": [
+     "#9e2a1e",
+     "#d0553c"
+    ],
+    "dark": false,
+    "ring": "纽约",
+    "mid": "1916",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/newyork_stamp.jpg",
+   "art": "art/newyork_s.jpg",
+   "place": "纽约 · 第五大道",
+   "era": "七月四日",
+   "time": "热，到处是旗",
+   "year": 1916
+  },
+  {
+   "id": "cottage",
+   "state": "opened",
+   "sent": 1793076480000,
+   "arrive": 1793103264000,
+   "env": {
+    "paper": "north",
+    "seal": "wax",
+    "sealName": "taolv",
+    "sealGlyph": "H",
+    "sealColor": [
+     "#2f5d4a",
+     "#5f9a80"
+    ],
+    "dark": false,
+    "ring": "奥斯陆峡湾",
+    "mid": "1906",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/cottage_stamp.jpg",
+   "art": "art/cottage_s.jpg",
+   "place": "奥斯陆峡湾 · 松林里",
+   "era": "八月 黄昏",
+   "time": "干爽，有松脂味",
+   "year": 1906
+  },
+  {
+   "id": "rondane",
+   "state": "opened",
+   "sent": 1792843200000,
+   "arrive": 1792869984000,
+   "env": {
+    "paper": "myth",
+    "seal": "wax",
+    "sealName": "dianqing",
+    "sealGlyph": "ᚱ",
+    "sealColor": [
+     "#1d3a5f",
+     "#3d6aa0"
+    ],
+    "dark": false,
+    "ring": "隆达讷",
+    "mid": "1914",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/rondane_stamp.jpg",
+   "art": "art/rondane_s.jpg",
+   "place": "隆达讷 · 山里",
+   "era": "冬天 夜里",
+   "time": "只有一颗星",
+   "year": 1914
+  },
+  {
+   "id": "hardanger",
+   "state": "opened",
+   "sent": 1792609920000,
+   "arrive": 1792636704000,
+   "env": {
+    "paper": "celtic",
+    "seal": "wax",
+    "sealName": "jin",
+    "sealGlyph": "W",
+    "sealColor": [
+     "#b98a2e",
+     "#e2bd68"
+    ],
+    "dark": false,
+    "ring": "哈当厄尔峡湾",
+    "mid": "1848",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/hardanger_stamp.jpg",
+   "art": "art/hardanger_s.jpg",
+   "place": "哈当厄尔峡湾",
+   "era": "六月 有人结婚",
+   "time": "一年里最暖和的一天",
+   "year": 1848
+  },
+  {
+   "id": "magpie",
+   "state": "arrived",
+   "sent": 1796575680000,
+   "arrive": 1796602464000,
+   "env": {
+    "paper": "herbarium",
+    "seal": "wax",
+    "sealName": "zi",
+    "sealGlyph": "C",
+    "sealColor": [
+     "#4b2a5e",
+     "#80589a"
+    ],
+    "dark": false,
+    "ring": "埃特勒塔",
+    "mid": "1869",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/magpie_stamp.jpg"
+  },
+  {
+   "id": "atake",
+   "state": "arrived",
+   "sent": 1796342400000,
+   "arrive": 1796369184000,
+   "env": {
+    "paper": "song",
+    "seal": "chop",
+    "sealName": "zhuhong",
+    "sealGlyph": "雨",
+    "sealColor": [
+     "#9e2a1e",
+     "#d0553c"
+    ],
+    "dark": false,
+    "ring": "江户",
+    "mid": "1857",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": true
+   },
+   "stamp": "art/atake_stamp.jpg"
+  },
+  {
+   "id": "ninth",
+   "state": "arrived",
+   "sent": 1796109120000,
+   "arrive": 1796135904000,
+   "env": {
+    "paper": "greek",
+    "seal": "wax",
+    "sealName": "jin",
+    "sealGlyph": "IX",
+    "sealColor": [
+     "#b98a2e",
+     "#e2bd68"
+    ],
+    "dark": false,
+    "ring": "黑海",
+    "mid": "1850",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/ninth_stamp.jpg"
+  },
+  {
+   "id": "river",
+   "state": "opened",
+   "sent": 1791676800000,
+   "arrive": 1791703584000,
+   "env": {
+    "paper": "byzantine",
+    "seal": "wax",
+    "sealName": "taolv",
+    "sealGlyph": "∞",
+    "sealColor": [
+     "#2f5d4a",
+     "#5f9a80"
+    ],
+    "dark": false,
+    "ring": "没有名字的河",
+    "mid": "—",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/river_stamp.jpg",
+   "art": "art/river_s.jpg",
+   "place": "没有名字的河",
+   "era": "没有年份",
+   "time": "暖和，早上过了很久还是早上"
+  },
+  {
+   "id": "fog",
+   "state": "arrived",
+   "sent": 1796808960000,
+   "arrive": 1796835744000,
+   "env": {
+    "paper": "ink",
+    "seal": "chop",
+    "sealName": "mohei",
+    "sealGlyph": "上",
+    "sealColor": [
+     "#1c1c20",
+     "#4a4a52"
+    ],
+    "dark": false,
+    "ring": "雾上头",
+    "mid": "—",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": true
+   },
+   "stamp": "art/fog_stamp.jpg"
+  },
+  {
+   "id": "next",
+   "state": "transit",
+   "sent": 1796851296000,
+   "arrive": 1796872896000
+  }
+ ],
+ "foot": [
+  {
+   "id": "kambara",
+   "place": "蒲原 · 驿道上",
+   "era": "隆冬 傍晚",
+   "time": "大雪，没有风",
+   "year": 1833,
+   "geo": [
+    35.12,
+    138.6
+   ]
+  },
+  {
+   "id": "rhone",
+   "place": "阿尔勒 · 罗讷河边",
+   "era": "九月 夜里",
+   "time": "晴，星星都在",
+   "year": 1888,
+   "geo": [
+    43.68,
+    4.63
+   ]
+  },
+  {
+   "id": "wave",
+   "place": "神奈川 · 外海",
+   "era": "初春 早上",
+   "time": "浪高，远处是晴的",
+   "year": 1831,
+   "geo": [
+    35.25,
+    139.55
+   ]
+  },
+  {
+   "id": "delft",
+   "place": "代尔夫特 · 从码头看过去",
+   "era": "五月 早上七点",
+   "time": "云在走，太阳在后头",
+   "year": 1661,
+   "geo": [
+    52.0,
+    4.36
+   ]
+  },
+  {
+   "id": "hunters",
+   "place": "佛兰德斯 · 冻住的池塘上头",
+   "era": "一月 快天黑",
+   "time": "冷得结实",
+   "year": 1565,
+   "geo": [
+    51.05,
+    3.73
+   ]
+  },
+  {
+   "id": "rail",
+   "place": "梅登黑德 · 新修的桥",
+   "era": "六月",
+   "time": "西边来的雨",
+   "year": 1844,
+   "geo": [
+    51.52,
+    -0.7
+   ]
+  },
+  {
+   "id": "paris",
+   "place": "巴黎 · 都柏林广场",
+   "era": "春天",
+   "time": "细雨",
+   "year": 1877,
+   "geo": [
+    48.88,
+    2.33
+   ]
+  },
+  {
+   "id": "havre",
+   "place": "勒阿弗尔 · 老港",
+   "era": "十一月 七点刚过",
+   "time": "雾，一颗红太阳",
+   "year": 1872,
+   "geo": [
+    49.48,
+    0.11
+   ]
+  },
+  {
+   "id": "skagen",
+   "place": "斯卡恩 · 南海滩",
+   "era": "七月 天要黑不黑",
+   "time": "一点风也没有",
+   "year": 1893,
+   "geo": [
+    57.72,
+    10.6
+   ]
+  },
+  {
+   "id": "ice",
+   "place": "北冰洋 · 说不上是哪儿",
+   "era": "没有季节",
+   "time": "冷得没有声音",
+   "year": 1824,
+   "geo": [
+    78.0,
+    15.0
+   ]
+  },
+  {
+   "id": "dnieper",
+   "place": "基辅 · 第聂伯河上头",
+   "era": "夏天 过了半夜",
+   "time": "云上开了一个口",
+   "year": 1880,
+   "geo": [
+    50.45,
+    30.55
+   ]
+  },
+  {
+   "id": "newyork",
+   "place": "纽约 · 第五大道",
+   "era": "七月四日",
+   "time": "热，到处是旗",
+   "year": 1916,
+   "geo": [
+    40.76,
+    -73.97
+   ]
+  },
+  {
+   "id": "cottage",
+   "place": "奥斯陆峡湾 · 松林里",
+   "era": "八月 黄昏",
+   "time": "干爽，有松脂味",
+   "year": 1906,
+   "geo": [
+    59.2,
+    10.5
+   ]
+  },
+  {
+   "id": "rondane",
+   "place": "隆达讷 · 山里",
+   "era": "冬天 夜里",
+   "time": "只有一颗星",
+   "year": 1914,
+   "geo": [
+    61.95,
+    9.8
+   ]
+  },
+  {
+   "id": "hardanger",
+   "place": "哈当厄尔峡湾",
+   "era": "六月 有人结婚",
+   "time": "一年里最暖和的一天",
+   "year": 1848,
+   "geo": [
+    60.2,
+    6.3
+   ]
+  },
+  {
+   "id": "magpie",
+   "place": "埃特勒塔 · 田边的栅栏",
+   "era": "一月 中午",
+   "time": "雪刚停，出太阳",
+   "year": 1869,
+   "geo": [
+    49.7,
+    0.2
+   ]
+  },
+  {
+   "id": "atake",
+   "place": "江户 · 大桥",
+   "era": "盛夏",
+   "time": "说下就下",
+   "year": 1857,
+   "geo": [
+    35.69,
+    139.79
+   ]
+  },
+  {
+   "id": "ninth",
+   "place": "黑海 · 费奥多西亚外海",
+   "era": "风暴过后 天亮",
+   "time": "最后一道浪",
+   "year": 1850,
+   "geo": [
+    44.8,
+    35.6
+   ]
+  },
+  {
+   "id": "river",
+   "place": "没有名字的河",
+   "era": "没有年份",
+   "time": "暖和，早上过了很久还是早上"
+  },
+  {
+   "id": "fog",
+   "place": "雾上头",
+   "era": "说不清几点",
+   "time": "底下全是白的"
+  }
+ ],
+ "full": {
+  "kambara": {
+   "id": "kambara",
+   "state": "opened",
+   "sent": 1795875840000,
+   "arrive": 1795902624000,
+   "env": {
+    "paper": "wa",
+    "seal": "chop",
+    "sealName": "zhuhong",
+    "sealGlyph": "雪",
+    "sealColor": [
+     "#9e2a1e",
+     "#d0553c"
+    ],
+    "dark": false,
+    "ring": "蒲原",
+    "mid": "1833",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": true
+   },
+   "stamp": "art/kambara_stamp.jpg",
+   "art": "art/kambara.jpg",
+   "place": "蒲原 · 驿道上",
+   "era": "隆冬 傍晚",
+   "time": "大雪，没有风",
+   "year": 1833,
+   "body": "我是天黑以后走下来的，本来该黑了。雪那么大，天就一直黑不透，整个山谷是纸的颜色。\n\n没有人说话。三个人从我身边过去，有一个把伞收得很低，只看得见伞和两条腿。他们没有抬头，我想不是不友好，是雪让大家安静，大家都答应了。\n\n我想跟你说的是这个：这个村子不下雪。第二天早上我问了，他们笑我。这里靠海，暖和，谁这辈子也没见过那样的雪。\n\n· · ·\n\n所以要么我去错了地方，要么我去的是一个没有发生过的晚上。是哪一种，我已经不计较了。走的时候两边肩膀上都有雪，是凉的，化得很慢。\n\n有的地方能留下来，只因为有一个人仔细看过它。我觉得大部分地方都是这样。\n\n我把它寄给你，这样就有两个人看过了。",
+   "back": "整个村子都被雪盖得没了声音。路上还剩三个人，谁也没抬头，只听见蓑衣擦着蓑衣。",
+   "letter": "washi",
+   "enclosures": [
+    {
+     "name": "一截稻草",
+     "note": "蓑衣上掉的，还有雪的味道",
+     "svg": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'><g fill='none' stroke-width='5' stroke-linecap='round'><path d='M46 158 C80 120 120 90 158 42' stroke='#c9a95c'/><path d='M58 162 C90 128 126 96 150 66' stroke='#dcc27e'/><path d='M40 146 C72 112 108 84 140 44' stroke='#b8964a'/><path d='M84 124 C92 116 104 122 98 132' stroke='#8a6d33'/></g></svg>"
+    }
+   ],
+   "song": "music/kambara.m4a",
+   "songTitle": "夜曲 Op. 15 No. 1 · 肖邦"
+  },
+  "rhone": {
+   "id": "rhone",
+   "state": "opened",
+   "sent": 1795642560000,
+   "arrive": 1795669344000,
+   "env": {
+    "paper": "victorian",
+    "seal": "wax",
+    "sealName": "jin",
+    "sealGlyph": "R",
+    "sealColor": [
+     "#b98a2e",
+     "#e2bd68"
+    ],
+    "dark": false,
+    "ring": "阿尔勒",
+    "mid": "1888",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/rhone_stamp.jpg",
+   "art": "art/rhone.jpg",
+   "place": "阿尔勒 · 罗讷河边",
+   "era": "九月 夜里",
+   "time": "晴，星星都在",
+   "year": 1888,
+   "body": "煤气灯是新装的。大家吃过晚饭专门走下来看灯，看完了灯，反正已经来了，就顺便看看别的。\n\n有个人在河边画画。他把蜡烛插在帽檐上，好看清颜色，蜡油一直流到领子上。我问他，有星星还不够亮吗。他说星星太多了，麻烦就在这儿。\n\n往后的事我都知道。那间屋子，那些信，后年的夏天。我站在那儿，全都知道，他又挤了一点蓝出来。\n\n· · ·\n\n你问过我，为什么不提醒他们。就是因为这个。他那会儿很高兴。九点一刻，河正好在做他想要它做的事。\n\n时间不是把晚上拿走的东西，晚上就是拿它做的。\n\n我请他喝了杯咖啡。他把杯子画下来了。",
+   "back": "岸边刚装上煤气灯，河还没习惯，把那些倒影越拉越长，像是想看看它们到哪儿为止。",
+   "letter": "writing",
+   "enclosures": [
+    {
+     "name": "半截蜡烛",
+     "note": "去过河边",
+     "svg": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'><g stroke='#8a7a5c' stroke-width='3' stroke-linejoin='round'><path d='M84 170 V96 C84 88 116 88 116 96 V170Z' fill='#fbf5e6'/><path d='M84 112 C78 120 82 132 86 126' fill='#fbf5e6'/><path d='M100 90 V78' stroke-linecap='round'/><path d='M100 76 C88 62 96 48 100 36 C104 48 112 62 100 76Z' fill='#f6c65b' stroke='#d79a35'/><ellipse cx='100' cy='172' rx='34' ry='8' fill='#e9dcc0'/></g></svg>"
+    }
+   ],
+   "song": "music/rhone.m4a",
+   "songTitle": "Gymnopédie No. 1 · 萨蒂"
+  },
+  "wave": {
+   "id": "wave",
+   "state": "opened",
+   "sent": 1795409280000,
+   "arrive": 1795436064000,
+   "env": {
+    "paper": "lacquer",
+    "seal": "chop",
+    "sealName": "zhuhong",
+    "sealGlyph": "海",
+    "sealColor": [
+     "#9e2a1e",
+     "#d0553c"
+    ],
+    "dark": true,
+    "ring": "神奈川",
+    "mid": "1831",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": true
+   },
+   "stamp": "art/wave_stamp.jpg",
+   "art": "art/wave.jpg",
+   "place": "神奈川 · 外海",
+   "era": "初春 早上",
+   "time": "浪高，远处是晴的",
+   "year": 1831,
+   "body": "有那么一下，浪比山还高。然后它又成了水，山一动没动。\n\n后来我数了数，连一秒都不到。可是船上的人会讲一辈子，那它到底有多长呢。",
+   "back": "有那么一下，浪比山还高。然后它又成了水，山一动没动。",
+   "letter": "",
+   "enclosures": []
+  },
+  "delft": {
+   "id": "delft",
+   "state": "opened",
+   "sent": 1795176000000,
+   "arrive": 1795202784000,
+   "env": {
+    "paper": "venice",
+    "seal": "wax",
+    "sealName": "dianqing",
+    "sealGlyph": "D",
+    "sealColor": [
+     "#1d3a5f",
+     "#3d6aa0"
+    ],
+    "dark": false,
+    "ring": "代尔夫特",
+    "mid": "1661",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/delft_stamp.jpg",
+   "art": "art/delft.jpg",
+   "place": "代尔夫特 · 从码头看过去",
+   "era": "五月 早上七点",
+   "time": "云在走，太阳在后头",
+   "year": 1661,
+   "body": "城门上的钟是七点十分。我一直待到光往右挪了一间屋顶才走。\n\n会有人把这个早上画下来，画上好几年。早上自己只用了一个钟头。",
+   "back": "城门上的钟是七点十分。我一直待到光往右挪了一间屋顶才走。",
+   "letter": "",
+   "enclosures": []
+  },
+  "hunters": {
+   "id": "hunters",
+   "state": "opened",
+   "sent": 1794942720000,
+   "arrive": 1794969504000,
+   "env": {
+    "paper": "illum",
+    "seal": "wax",
+    "sealName": "shenhong",
+    "sealGlyph": "B",
+    "sealColor": [
+     "#5e1414",
+     "#9c2b22"
+    ],
+    "dark": false,
+    "ring": "佛兰德斯",
+    "mid": "1565",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/hunters_stamp.jpg",
+   "art": "art/hunters.jpg",
+   "place": "佛兰德斯 · 冻住的池塘上头",
+   "era": "一月 快天黑",
+   "time": "冷得结实",
+   "year": 1565,
+   "body": "打猎的人只带回来一只狐狸。底下整个山谷的人都在溜冰，只有狗看着有点不好意思。\n\n谁也不记得有过这么冷的冬天。他们不知道，往后的人记得它，是因为好看。",
+   "back": "打猎的人只带回来一只狐狸。底下整个山谷的人都在溜冰，只有狗看着有点不好意思。",
+   "letter": "",
+   "enclosures": []
+  },
+  "rail": {
+   "id": "rail",
+   "state": "opened",
+   "sent": 1794709440000,
+   "arrive": 1794736224000,
+   "env": {
+    "paper": "kraft",
+    "seal": "wax",
+    "sealName": "mohei",
+    "sealGlyph": "T",
+    "sealColor": [
+     "#1c1c20",
+     "#4a4a52"
+    ],
+    "dark": false,
+    "ring": "梅登黑德",
+    "mid": "1844",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/rail_stamp.jpg",
+   "art": "art/rail.jpg",
+   "place": "梅登黑德 · 新修的桥",
+   "era": "六月",
+   "time": "西边来的雨",
+   "year": 1844,
+   "body": "火车前头有一只野兔在跑。我最后看见的时候，是它赢着。\n\n桥上的人都说，今年世界变小了。我觉得它只是变快了，这不是一回事。",
+   "back": "火车前头有一只野兔在跑。我最后看见的时候，是它赢着。",
+   "letter": "",
+   "enclosures": []
+  },
+  "paris": {
+   "id": "paris",
+   "state": "opened",
+   "sent": 1794476160000,
+   "arrive": 1794502944000,
+   "env": {
+    "paper": "nouveau",
+    "seal": "wax",
+    "sealName": "zi",
+    "sealGlyph": "P",
+    "sealColor": [
+     "#4b2a5e",
+     "#80589a"
+    ],
+    "dark": false,
+    "ring": "巴黎",
+    "mid": "1877",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/paris_stamp.jpg",
+   "art": "art/paris.jpg",
+   "place": "巴黎 · 都柏林广场",
+   "era": "春天",
+   "time": "细雨",
+   "year": 1877,
+   "body": "所有人都打着一样的伞。都是今年买的，都以为是自己挑的。\n\n石头路是新铺的，房子也是新盖的。再过一百年，大家会跑来这儿看老东西。",
+   "back": "所有人都打着一样的伞。都是今年买的，都以为是自己挑的。",
+   "letter": "",
+   "enclosures": []
+  },
+  "havre": {
+   "id": "havre",
+   "state": "opened",
+   "sent": 1794242880000,
+   "arrive": 1794269664000,
+   "env": {
+    "paper": "chart",
+    "seal": "wax",
+    "sealName": "shenhong",
+    "sealGlyph": "M",
+    "sealColor": [
+     "#5e1414",
+     "#9c2b22"
+    ],
+    "dark": false,
+    "ring": "勒阿弗尔",
+    "mid": "1872",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/havre_stamp.jpg",
+   "art": "art/havre.jpg",
+   "place": "勒阿弗尔 · 老港",
+   "era": "十一月 七点刚过",
+   "time": "雾，一颗红太阳",
+   "year": 1872,
+   "body": "太阳像一块炭一样升起来。有四分钟，水没有自己的颜色。\n\n我问一个人怎么画得那么急。他说，趁它还没走。他没说是什么。",
+   "back": "太阳像一块炭一样升起来。有四分钟，水没有自己的颜色。",
+   "letter": "",
+   "enclosures": []
+  },
+  "skagen": {
+   "id": "skagen",
+   "state": "opened",
+   "sent": 1794009600000,
+   "arrive": 1794036384000,
+   "env": {
+    "paper": "frost",
+    "seal": "wax",
+    "sealName": "dianqing",
+    "sealGlyph": "S",
+    "sealColor": [
+     "#1d3a5f",
+     "#3d6aa0"
+    ],
+    "dark": false,
+    "ring": "斯卡恩",
+    "mid": "1893",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/skagen_stamp.jpg",
+   "art": "art/skagen.jpg",
+   "place": "斯卡恩 · 南海滩",
+   "era": "七月 天要黑不黑",
+   "time": "一点风也没有",
+   "year": 1893,
+   "body": "这里夏天不会黑，只会变蓝。两个朋友沿着沙滩往前走，傍晚就等着她们。\n\n走远了以后，分不清她们还在不在走。海的声音反正是一样的。",
+   "back": "这里夏天不会黑，只会变蓝。两个朋友沿着沙滩往前走，傍晚就等着她们。",
+   "letter": "cold",
+   "enclosures": [
+    {
+     "name": "一片贝壳",
+     "note": "贴着耳朵听，里面还是傍晚",
+     "svg": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'><g fill='none' stroke='#8a7a5c' stroke-width='3' stroke-linecap='round'><path d='M100 160 C40 150 25 95 60 60 C80 40 120 40 140 60 C175 95 160 150 100 160Z' fill='#f7efe0'/><path d='M100 158 L64 62 M100 158 L86 48 M100 158 L114 48 M100 158 L136 62 M100 158 L44 92 M100 158 L156 92' stroke='#c9b48c'/></g></svg>"
+    }
+   ]
+  },
+  "ice": {
+   "id": "ice",
+   "state": "opened",
+   "sent": 1793776320000,
+   "arrive": 1793803104000,
+   "env": {
+    "paper": "frost",
+    "seal": "wax",
+    "sealName": "mohei",
+    "sealGlyph": "N",
+    "sealColor": [
+     "#1c1c20",
+     "#4a4a52"
+    ],
+    "dark": false,
+    "ring": "北冰洋",
+    "mid": "1824",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/ice_stamp.jpg",
+   "art": "art/ice.jpg",
+   "place": "北冰洋 · 说不上是哪儿",
+   "era": "没有季节",
+   "time": "冷得没有声音",
+   "year": 1824,
+   "body": "底下有一条船。冰一点一点合上来，像有人在折一封信。\n\n我什么也没留下，没有地方放。",
+   "back": "底下有一条船。冰一点一点合上来，像有人在折一封信。",
+   "letter": "cold",
+   "enclosures": []
+  },
+  "dnieper": {
+   "id": "dnieper",
+   "state": "opened",
+   "sent": 1793543040000,
+   "arrive": 1793569824000,
+   "env": {
+    "paper": "starmap",
+    "seal": "wax",
+    "sealName": "taolv",
+    "sealGlyph": "K",
+    "sealColor": [
+     "#2f5d4a",
+     "#5f9a80"
+    ],
+    "dark": true,
+    "ring": "基辅",
+    "mid": "1880",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/dnieper_stamp.jpg",
+   "art": "art/dnieper.jpg",
+   "place": "基辅 · 第聂伯河上头",
+   "era": "夏天 过了半夜",
+   "time": "云上开了一个口",
+   "year": 1880,
+   "body": "只有河是亮的。有人留着一扇窗没关灯，我猜是在看书。\n\n城里的人会排好几个钟头的队去看画里的这条河，还绕到画布后面找灯。",
+   "back": "只有河是亮的。有人留着一扇窗没关灯，我猜是在看书。",
+   "letter": "",
+   "enclosures": []
+  },
+  "newyork": {
+   "id": "newyork",
+   "state": "opened",
+   "sent": 1793309760000,
+   "arrive": 1793336544000,
+   "env": {
+    "paper": "deco",
+    "seal": "wax",
+    "sealName": "zhuhong",
+    "sealGlyph": "V",
+    "sealColor": [
+     "#9e2a1e",
+     "#d0553c"
+    ],
+    "dark": false,
+    "ring": "纽约",
+    "mid": "1916",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/newyork_stamp.jpg",
+   "art": "art/newyork.jpg",
+   "place": "纽约 · 第五大道",
+   "era": "七月四日",
+   "time": "热，到处是旗",
+   "year": 1916,
+   "body": "旗子多得看不见街。有个小孩问我今天几号，我告诉了他。他说不对，我问的是真的几号。\n\n这句话我一直在想。",
+   "back": "旗子多得看不见街。有个小孩问我今天几号，我告诉了他。他说不对，我问的是真的几号。",
+   "letter": "",
+   "enclosures": [],
+   "song": "music/newyork.m4a",
+   "songTitle": "枫叶散拍 · 美国海军陆战队乐队 1906"
+  },
+  "cottage": {
+   "id": "cottage",
+   "state": "opened",
+   "sent": 1793076480000,
+   "arrive": 1793103264000,
+   "env": {
+    "paper": "north",
+    "seal": "wax",
+    "sealName": "taolv",
+    "sealGlyph": "H",
+    "sealColor": [
+     "#2f5d4a",
+     "#5f9a80"
+    ],
+    "dark": false,
+    "ring": "奥斯陆峡湾",
+    "mid": "1906",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/cottage_stamp.jpg",
+   "art": "art/cottage.jpg",
+   "place": "奥斯陆峡湾 · 松林里",
+   "era": "八月 黄昏",
+   "time": "干爽，有松脂味",
+   "year": 1906,
+   "body": "那么多树后面，有一间白房子。我没有敲门，知道灯亮着就够了。\n\n你以后要是盖房子，就盖在陌生人看得见、看了会安心的地方。",
+   "back": "那么多树后面，有一间白房子。我没有敲门，知道灯亮着就够了。",
+   "letter": "",
+   "enclosures": []
+  },
+  "rondane": {
+   "id": "rondane",
+   "state": "opened",
+   "sent": 1792843200000,
+   "arrive": 1792869984000,
+   "env": {
+    "paper": "myth",
+    "seal": "wax",
+    "sealName": "dianqing",
+    "sealGlyph": "ᚱ",
+    "sealColor": [
+     "#1d3a5f",
+     "#3d6aa0"
+    ],
+    "dark": false,
+    "ring": "隆达讷",
+    "mid": "1914",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/rondane_stamp.jpg",
+   "art": "art/rondane.jpg",
+   "place": "隆达讷 · 山里",
+   "era": "冬天 夜里",
+   "time": "只有一颗星",
+   "year": 1914,
+   "body": "有个人画了这座山十四年。山没有在等他，山只是不着急。\n\n这是我去过最蓝的地方，哈出来的气都是蓝的。",
+   "back": "有个人画了这座山十四年。山没有在等他，山只是不着急。",
+   "letter": "",
+   "enclosures": []
+  },
+  "hardanger": {
+   "id": "hardanger",
+   "state": "opened",
+   "sent": 1792609920000,
+   "arrive": 1792636704000,
+   "env": {
+    "paper": "celtic",
+    "seal": "wax",
+    "sealName": "jin",
+    "sealGlyph": "W",
+    "sealColor": [
+     "#b98a2e",
+     "#e2bd68"
+    ],
+    "dark": false,
+    "ring": "哈当厄尔峡湾",
+    "mid": "1848",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/hardanger_stamp.jpg",
+   "art": "art/hardanger.jpg",
+   "place": "哈当厄尔峡湾",
+   "era": "六月 有人结婚",
+   "time": "一年里最暖和的一天",
+   "year": 1848,
+   "body": "教堂在对岸，整场婚礼都坐船过去。拉琴的一直没停，山也跟着拉，慢了半拍。\n\n有人当我是表亲，分了一块蛋糕给我。",
+   "back": "教堂在对岸，整场婚礼都坐船过去。拉琴的一直没停，山也跟着拉，慢了半拍。",
+   "letter": "",
+   "enclosures": [],
+   "song": "music/hardanger.m4a",
+   "songTitle": "晨景 · 格里格"
+  },
+  "magpie": {
+   "id": "magpie",
+   "state": "opened",
+   "sent": 1796575680000,
+   "arrive": 1796602464000,
+   "env": {
+    "paper": "herbarium",
+    "seal": "wax",
+    "sealName": "zi",
+    "sealGlyph": "C",
+    "sealColor": [
+     "#4b2a5e",
+     "#80589a"
+    ],
+    "dark": false,
+    "ring": "埃特勒塔",
+    "mid": "1869",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/magpie_stamp.jpg",
+   "art": "art/magpie.jpg",
+   "place": "埃特勒塔 · 田边的栅栏",
+   "era": "一月 中午",
+   "time": "雪刚停，出太阳",
+   "body": "雪不是白的。我看了一个钟头，是蓝的，粉的，鸟待过的那一小块是黄的。\n\n喜鹊比我先走，栅栏上还留着印子。",
+   "back": "雪不是白的。我看了一个钟头，是蓝的，粉的，鸟待过的那一小块是黄的。",
+   "letter": "",
+   "enclosures": [],
+   "year": 1869
+  },
+  "atake": {
+   "id": "atake",
+   "state": "opened",
+   "sent": 1796342400000,
+   "arrive": 1796369184000,
+   "env": {
+    "paper": "song",
+    "seal": "chop",
+    "sealName": "zhuhong",
+    "sealGlyph": "雨",
+    "sealColor": [
+     "#9e2a1e",
+     "#d0553c"
+    ],
+    "dark": false,
+    "ring": "江户",
+    "mid": "1857",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": true
+   },
+   "stamp": "art/atake_stamp.jpg",
+   "art": "art/atake.jpg",
+   "place": "江户 · 大桥",
+   "era": "盛夏",
+   "time": "说下就下",
+   "body": "桥上六个人，雨在同一刻浇到了每个人身上。从那以后，他们就算是一起的了。\n\n谁也没说话。可是走到头，有两个人停下来等了第三个。",
+   "back": "桥上六个人，雨在同一刻浇到了每个人身上。从那以后，他们就算是一起的了。",
+   "letter": "",
+   "enclosures": [],
+   "year": 1857
+  },
+  "ninth": {
+   "id": "ninth",
+   "state": "opened",
+   "sent": 1796109120000,
+   "arrive": 1796135904000,
+   "env": {
+    "paper": "greek",
+    "seal": "wax",
+    "sealName": "jin",
+    "sealGlyph": "IX",
+    "sealColor": [
+     "#b98a2e",
+     "#e2bd68"
+    ],
+    "dark": false,
+    "ring": "黑海",
+    "mid": "1850",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/ninth_stamp.jpg",
+   "art": "art/ninth.jpg",
+   "place": "黑海 · 费奥多西亚外海",
+   "era": "风暴过后 天亮",
+   "time": "最后一道浪",
+   "body": "水手说第九道浪最凶。数过了第九，就再从一数起，因为也没有别的办法。\n\n天已经是金的了。早晨来的时候，不会先问你准备好没有。",
+   "back": "水手说第九道浪最凶。数过了第九，就再从一数起，因为也没有别的办法。",
+   "letter": "",
+   "enclosures": [],
+   "year": 1850
+  },
+  "river": {
+   "id": "river",
+   "state": "opened",
+   "sent": 1791676800000,
+   "arrive": 1791703584000,
+   "env": {
+    "paper": "byzantine",
+    "seal": "wax",
+    "sealName": "taolv",
+    "sealGlyph": "∞",
+    "sealColor": [
+     "#2f5d4a",
+     "#5f9a80"
+    ],
+    "dark": false,
+    "ring": "没有名字的河",
+    "mid": "—",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": false
+   },
+   "stamp": "art/river_stamp.jpg",
+   "art": "art/river.jpg",
+   "place": "没有名字的河",
+   "era": "没有年份",
+   "time": "暖和，早上过了很久还是早上",
+   "body": "河湾那儿拴着一条船，没有人管。你坐上去，它就走了。\n\n一开始我还想掌舵。水太慢了，我以为它肯听我的。后来才看出来，只是它本来就往那边走。\n\n左边岸上有个穿白衣服的人在挥手，我也朝那边挥。每转一道弯，我都以为这回看不见了，结果还在，只是小了一点。\n\n· · ·\n\n大家总问我，要是能改，想改什么。我从前有一张单子：拦住那趟火车，留下那间屋子，回去拿那把伞。可是你抽掉一个晚上，别的晚上就都跟着出来了，里面有几个是你的。\n\n所以现在我只是好好看，写下来，寄给你。原来这也是一种回去，大概是唯一一种不会弄坏什么的。\n\n船还在那儿。我让它朝着你那边。",
+   "back": "这儿有船，只往一个方向走。岸上有人朝你挥手，一直挥到看不见。我觉得每回都是同一个人。",
+   "letter": "vellum",
+   "enclosures": [],
+   "song": "music/river.m4a",
+   "songTitle": "奏鸣曲 D. 664 行板 · 舒伯特"
+  },
+  "fog": {
+   "id": "fog",
+   "state": "opened",
+   "sent": 1796808960000,
+   "arrive": 1796835744000,
+   "env": {
+    "paper": "ink",
+    "seal": "chop",
+    "sealName": "mohei",
+    "sealGlyph": "上",
+    "sealColor": [
+     "#1c1c20",
+     "#4a4a52"
+    ],
+    "dark": false,
+    "ring": "雾上头",
+    "mid": "—",
+    "to": "你 收",
+    "from": "旅人 缄",
+    "vertical": true
+   },
+   "stamp": "art/fog_stamp.jpg",
+   "art": "art/fog.jpg",
+   "place": "雾上头",
+   "era": "说不清几点",
+   "time": "底下全是白的",
+   "body": "从这上头看，每一年都一样高。\n\n我站在你会站的地方，给你留了一点位置。",
+   "back": "从这上头看，每一年都一样高。",
+   "letter": "",
+   "enclosures": []
+  }
+ }
+}

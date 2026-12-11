@@ -1,0 +1,24 @@
+name: Demo
+options: { bundleIdPrefix: org.example }
+packages:
+  PostcardsOutOfTime: { path: ../.. }
+targets:
+  Demo:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    supportedDestinations: [iOS, macCatalyst]
+    sources:
+      - Sources
+      - { path: Mailbox, type: folder, buildPhase: resources }
+    dependencies: [{ package: PostcardsOutOfTime }]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.example.postcards-demo
+      GENERATE_INFOPLIST_FILE: YES
+      INFOPLIST_KEY_CFBundleDisplayName: Postcards
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+      INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+      INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+      TARGETED_DEVICE_FAMILY: "1,2,6"
+      SWIFT_VERSION: "5.0"

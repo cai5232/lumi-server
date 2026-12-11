@@ -42,7 +42,7 @@ export function reconstructInput(messages) {
   return blocks;
 }
 
-export function createHarnessRuntime(config, { loadSDK = () => import('@anthropic-ai/claude-agent-sdk') } = {}) {
+export function createHarnessRuntime(config, { loadSDK = () => import('@anthropic-ai/claude-agent-sdk'), memeRadar = null } = {}) {
   const store = createHarnessState(join(config.root, 'sessions'));
   const busy = new Set();
   const diagnostics = new Map();
@@ -93,7 +93,7 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
     },
     async run(args) { return this.runOnce(args); },
     async runOnce({ threadId, scope = 'chat', messages, persona, tools = [], executeTool, historyHash, archiveMessages, compactedAt,
-      signal, noSleepNag, onEvent = () => {}, onUsage = () => {}, ephemeral = false, maxOutputTokens = 8192, effort: requestedEffort, route = null }) {
+      signal, noSleepNag, memePrompt = '', onEvent = () => {}, onUsage = () => {}, ephemeral = false, maxOutputTokens = 8192, effort: requestedEffort, route = null }) {
       const config_ = config, cfg = routeConfig(route);
       if (!config_.enabled && !route?.key) throw Object.assign(new Error('Harness 尚未启用'), { statusCode: 503 });
       const env = harnessEnvironment(cfg);
@@ -214,7 +214,7 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
           includePartialMessages: true, maxTurns: config.maxTurns, abortController: abort,
           stderr: chunk => { stderr = (stderr + chunk).slice(-2000); },
           settings: { autoCompactEnabled: false, idleCompaction: false, ...nativePrompts.promptOptions.settings },
-          hooks: { ...nativePrompts.hooks, ...(toneGuard ? { UserPromptSubmit: [...(nativePrompts.hooks.UserPromptSubmit || []), { hooks: [toneGuard.promptHook] }] } : {}), ...(guarded ? { Stop: [{ hooks: [stopGuard] }] } : {}), PreToolUse: [{ hooks: [forbiddenTool] }], PreCompact: [{ hooks: [compactionBlocked] }],
+          hooks: { ...nativePrompts.hooks, ...(toneGuard ? { UserPromptSubmit: [...(nativePrompts.hooks.UserPromptSubmit || []), { hooks: [toneGuard.promptHook] }] } : {}), ...(memeRadar?.enabled && memePrompt ? { UserPromptSubmit: [...(nativePrompts.hooks.UserPromptSubmit || []), ...(toneGuard ? [{hooks:[toneGuard.promptHook]}] : []), {hooks:[async data=>memeRadar.hook(memePrompt,data?.session_id || sessionId || key)]}] } : {}), ...(guarded ? { Stop: [{ hooks: [stopGuard] }] } : {}), PreToolUse: [{ hooks: [forbiddenTool] }], PreCompact: [{ hooks: [compactionBlocked] }],
             PostCompact: [{ hooks: [async () => { compacted = true; return {}; }] }] },
           ...(resume ? { resume } : {}),
         } });

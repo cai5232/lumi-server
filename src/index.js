@@ -6,6 +6,8 @@ import { openPromptModules } from './prompt-modules.js';
 import { createHereabouts, hereaboutsTools } from './hereabouts.js';
 import { createIcloudCalendar, icloudCalendarTools } from './icloud-calendar.js';
 import { createEventideStore, eventideTools } from './eventide.js';
+import {createPostcards,postcardTools} from './postcards.js';
+import {createMemeRadar,memeRadarTools} from './meme-radar.js';
 import { createDreamvault, dreamvaultTools, createDreamvaultRoutes } from './dreamvault.js';
 import { visibleResponse } from './visible-response.js';
 import { prepareCleanCompaction, cleanSummaryMessages, failureContextResetAt, createManualCompactionJobs } from './manual-context-compaction.js';
@@ -98,7 +100,9 @@ const harnessRegistry = createHarnessProviderRegistry(process.env, kimiHarnessCo
 for (const problem of harnessRegistry.errors) console.warn(`[harness-routes] ${problem}`);
 const harnessModels = createHarnessModelCatalog(kimiHarnessConfig);
 const sdkModelConfig = model => harnessConfigForModel(kimiHarnessConfig, harnessModels, model);
-const kimiHarness = createHarnessRuntime(sdkModelConfig(kimiHarnessConfig.model));
+const memeRadar = createMemeRadar(join(dataDir,"meme-radar"));
+const postcards = createPostcards(join(dataDir,"postcards"),{notify:sendProactivePush});
+const kimiHarness = createHarnessRuntime(sdkModelConfig(kimiHarnessConfig.model),{memeRadar});
 // Per-route model catalogs are cached by route id; route credentials never
 // leave the server, only their derived model lists do.
 const routeCatalogs = new Map();
@@ -2420,6 +2424,14 @@ async function callModel({ messages, harnessContext = null, maxOutputTokens, use
       mcpTools.push({ type: "function", function: { name: tool.name, description: tool.description, parameters: tool.inputSchema } });
     }
   }
+  if (mcpThreadId && !singleAttempt) {
+    for (const [store,definitions,flag] of [[postcards,postcardTools,'postcards'],[memeRadar,memeRadarTools,'memeRadar']]) if (store.enabled) {
+      for (const tool of definitions) {
+        mcpToolMap.set(tool.name,{tool,[flag]:true,allowWrite:true,execute:args=>flag==='postcards'?store.execute(mcpThreadId,args):store.execute(args)});
+        mcpTools.push({type:'function',function:{name:tool.name,description:tool.description,parameters:tool.inputSchema}});
+      }
+    }
+  }
   if (mcpThreadId && !singleAttempt && dreamvault.enabled) {
     for (const tool of dreamvaultTools) {
       mcpToolMap.set(tool.name, { tool, dreamvault: true, allowWrite: true, execute: args => dreamvault.execute(mcpThreadId, args) });
@@ -2512,7 +2524,7 @@ async function callModel({ messages, harnessContext = null, maxOutputTokens, use
     }
   }
   const anthropicLocalTools = nativeAnthropic && mcpRound < 4
-    ? mcpTools.filter(({ function: tool }) => nativeKimiCache || customProvider?.apiFormat === "anthropic" || mcpToolMap.get(tool.name)?.server?.id === ENGAWA_SERVER_ID || mcpToolMap.get(tool.name)?.engawaPhoto || mcpToolMap.get(tool.name)?.chibi || mcpToolMap.get(tool.name)?.hereabouts || mcpToolMap.get(tool.name)?.eventide || mcpToolMap.get(tool.name)?.dreamvault || mcpToolMap.get(tool.name)?.icloudCalendar || mcpToolMap.get(tool.name)?.tool?.name === "surf_web_and_save" || mcpToolMap.get(tool.name)?.appControlTool || mcpToolMap.get(tool.name)?.lubdubTool || mcpToolMap.get(tool.name)?.friendCircleTool || mcpToolMap.get(tool.name)?.nativeAlarmTool)
+    ? mcpTools.filter(({ function: tool }) => nativeKimiCache || customProvider?.apiFormat === "anthropic" || mcpToolMap.get(tool.name)?.server?.id === ENGAWA_SERVER_ID || mcpToolMap.get(tool.name)?.engawaPhoto || mcpToolMap.get(tool.name)?.chibi || mcpToolMap.get(tool.name)?.hereabouts || mcpToolMap.get(tool.name)?.eventide || mcpToolMap.get(tool.name)?.postcards || mcpToolMap.get(tool.name)?.memeRadar || mcpToolMap.get(tool.name)?.dreamvault || mcpToolMap.get(tool.name)?.icloudCalendar || mcpToolMap.get(tool.name)?.tool?.name === "surf_web_and_save" || mcpToolMap.get(tool.name)?.appControlTool || mcpToolMap.get(tool.name)?.lubdubTool || mcpToolMap.get(tool.name)?.friendCircleTool || mcpToolMap.get(tool.name)?.nativeAlarmTool)
       .map(({ function: tool }) => ({ name: tool.name, description: tool.description, input_schema: tool.parameters }))
     : [];
   if (isHarness) {
@@ -2556,7 +2568,7 @@ async function callModel({ messages, harnessContext = null, maxOutputTokens, use
     const harnessTools = disableBusinessTools ? [] : [...anthropicLocalTools, ...memoryTools];
     let result;
     try { result = await harnessRuntime.run({ threadId: threadId || "auxiliary", scope: pending?.scope || "auxiliary", messages,
-      persona: pending?.persona ?? taskPersona ?? await readChatPersona(), effort: harnessEffort || customProvider.effort || undefined, historyHash: pending?.historyHash, archiveMessages: pending?.archiveMessages, compactedAt: pending?.compactedAt, noSleepNag: pending?.noSleepNag,
+      memePrompt: pending?.memePrompt || '', persona: pending?.persona ?? taskPersona ?? await readChatPersona(), effort: harnessEffort || customProvider.effort || undefined, historyHash: pending?.historyHash, archiveMessages: pending?.archiveMessages, compactedAt: pending?.compactedAt, noSleepNag: pending?.noSleepNag,
       tools: harnessTools, executeTool, ...(harnessRoute ? { route: harnessRoute } : {}),
       maxOutputTokens: Number(maxOutputTokens || customProvider.maxOutputTokens || (useMaximumModelOutput ? 128000 : process.env.LUMI_MAX_OUTPUT_TOKENS || 8192)),
       ephemeral: !pending || !(pending.scope === "chat" || (customProvider.runtime === "kimi-harness" && pending.scope === "wake")) || singleAttempt,
@@ -3725,7 +3737,8 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
   const incrementalFailures = ["kimi-harness", "kimi-acp"].includes(customProvider?.runtime)
     ? incrementalFailureDelivery(failureTimeline) : {ids: [], content: ""};
   const messageDeliveryContext = await messageBlocks.context(thread.id);
-  const userModelContent = withUserMessageTimestamp(incomingAlreadyInHistory ? null : incomingUserMessage, `${systemContext}${hereaboutsContext}${friendCircleDirective}${widgetDirective}${emotionDirective}\n\n${liveAttentionContext.content}\n${sleepingMessages}${capsuleDelivery?.content || ""}${proactiveDirective}${autonomousMailDirective}${phoneActivityDirective}${sentinelActionRule}${engawaDirective}${nativeAlarmState}${alarmDirective}${calendarDirective}${appControlState}\n${commandFeedbackContext}${desktopContext}\n\n${input}${selectedDreamContext?.content || ""}${messageDeliveryContext}${incrementalFailures.content}${keepsakeDirective}${wakeSceneDirective ? "\n" + wakeSceneDirective : ""}`);
+  const postcardContext = thread?.id ? await postcards.context(thread.id).catch(()=>null) : null;
+  const userModelContent = withUserMessageTimestamp(incomingAlreadyInHistory ? null : incomingUserMessage, `${systemContext}${hereaboutsContext}${friendCircleDirective}${widgetDirective}${emotionDirective}\n\n${liveAttentionContext.content}\n${sleepingMessages}${capsuleDelivery?.content || ""}${proactiveDirective}${autonomousMailDirective}${phoneActivityDirective}${sentinelActionRule}${engawaDirective}${nativeAlarmState}${alarmDirective}${calendarDirective}${appControlState}\n${commandFeedbackContext}${desktopContext}\n\n${input}${postcardContext?.content || ""}${selectedDreamContext?.content || ""}${messageDeliveryContext}${incrementalFailures.content}${keepsakeDirective}${wakeSceneDirective ? "\n" + wakeSceneDirective : ""}`);
   let cacheSystem = summary ? `${system}\n\n${summary}` : system;
   // When a keepalive has already extended the cache through the exact previous
   // assistant block, reuse that serialized prefix verbatim. Rebuilding it from
@@ -3813,6 +3826,7 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
   const sleepNagUserText = proactive || desktopCompanion ? "" : String(incomingUserMessage?.content ?? (callMode ? input : "") ?? "");
   let replyHistoryFitted = false;
   const harnessTurn = ["kimi-harness", "kimi-acp"].includes(customProvider?.runtime) ? {
+    memePrompt: !proactive && !callMode && !desktopCompanion ? String(incomingUserMessage?.content ?? worldBookInput ?? "") : "",
     scope: wakeSessionScope({ callMode, desktopCompanion, proactive, runtime: customProvider.runtime }),
     ...(kimiHarnessConfig.noSleepNagEnabled ? { noSleepNag: { userText: sleepNagUserText } } : {}),
     persona, historyHash: historyFingerprint(modelChatMessages(thread)), archiveMessages: modelChatMessages(thread), compactedAt: thread.compactedAt || null, receipt: null
@@ -3975,6 +3989,7 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
   if (capsuleDelivery) await lubdubInbox.acknowledge(capsuleDelivery.receipt).catch(() => {
     console.warn("[lubdub-inbox] delivery receipt unavailable; notification may repeat next turn");
   });
+  if (postcardContext) await postcards.ack(thread.id,postcardContext.ids).catch(()=>console.warn("[postcards] context acknowledgement deferred"));
   if (selectedDreamContext) dreamvault.commitContext(thread.id, selectedDreamContext.receipt);
   return { harnessReceipt: proactive && customProvider?.runtime === "kimi-harness" ? harnessTurn?.receipt : null, silentWake, requestFailureIDs: ["kimi-harness", "kimi-acp"].includes(customProvider?.runtime) ? incrementalFailures.ids : failureTimeline.flatMap(failure => failure.ids), commandFeedbackIDs: commandFeedback.map(item => item.id), content, thinking, toolCalls, htmlContent: photoCard?.htmlContent || htmlBlock?.htmlContent || null, htmlTitle: photoCard?.htmlTitle || htmlBlock?.htmlTitle || null, memorySaved, speechText, optionItems, callDecision, callUserText, sentinelDecision, emotionUpdate, galleryCollection, diaryEntry, diaryAction, promiseAlarmDecision, calendarEvents, modelContent: safeModelContent, userModelContent, cacheSystem, cacheRequestStartedAt, cacheKeepaliveMessages, cacheContinuity, measuredInputTokens, compactionApplied, compactionDirectivePresent: false };
 }
@@ -4816,6 +4831,7 @@ const server = createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' });
       return res.end(jpeg);
     }
+    if (await postcards.route(req,res,url,{authorized:pushRequestAuthorized,send,readJSON:limitedJSONBody})) return;
     if (await dreamvaultRoutes(req,res,url)) return;
     if (await perceptionRoutes(req,res,url)) return;
     if (url.pathname.startsWith("/v1/companions/")) return await companionPages(req, res, url);
@@ -7149,3 +7165,5 @@ async function refreshMcpConnections() {
 }
 setTimeout(() => { void refreshMcpConnections(); }, 0).unref();
 setInterval(() => { void refreshMcpConnections(); }, 5 * 60_000).unref();
+
+setInterval(()=>{void postcards.poll().catch(e=>console.warn("[postcards] "+e.message));},45000).unref();

@@ -1,0 +1,1430 @@
+{
+ "now": 1796860800000,
+ "letters": [
+  {
+   "id": "kambara",
+   "state": "opened",
+   "sent": 1795875840000,
+   "arrive": 1795902624000,
+   "env": {
+    "paper": "wa",
+    "seal": "chop",
+    "sealName": "zhuhong",
+    "sealGlyph": "雪",
+    "sealColor": [
+     "#9e2a1e",
+     "#d0553c"
+    ],
+    "dark": false,
+    "ring": "KAMBARA",
+    "mid": "1833",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/kambara_stamp.jpg",
+   "art": "art/kambara_s.jpg",
+   "place": "Kambara, the post road",
+   "era": "midwinter, evening",
+   "time": "Snow, no wind",
+   "year": 1833
+  },
+  {
+   "id": "rhone",
+   "state": "opened",
+   "sent": 1795642560000,
+   "arrive": 1795669344000,
+   "env": {
+    "paper": "victorian",
+    "seal": "wax",
+    "sealName": "jin",
+    "sealGlyph": "R",
+    "sealColor": [
+     "#b98a2e",
+     "#e2bd68"
+    ],
+    "dark": false,
+    "ring": "ARLES",
+    "mid": "1888",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/rhone_stamp.jpg",
+   "art": "art/rhone_s.jpg",
+   "place": "Arles, by the Rhône",
+   "era": "September, night",
+   "time": "Clear, every star out",
+   "year": 1888
+  },
+  {
+   "id": "wave",
+   "state": "opened",
+   "sent": 1795409280000,
+   "arrive": 1795436064000,
+   "env": {
+    "paper": "lacquer",
+    "seal": "chop",
+    "sealName": "zhuhong",
+    "sealGlyph": "海",
+    "sealColor": [
+     "#9e2a1e",
+     "#d0553c"
+    ],
+    "dark": true,
+    "ring": "OFF KANAGAWA",
+    "mid": "1831",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/wave_stamp.jpg",
+   "art": "art/wave_s.jpg",
+   "place": "Off Kanagawa",
+   "era": "early spring, morning",
+   "time": "High sea, clear far away",
+   "year": 1831
+  },
+  {
+   "id": "delft",
+   "state": "opened",
+   "sent": 1795176000000,
+   "arrive": 1795202784000,
+   "env": {
+    "paper": "venice",
+    "seal": "wax",
+    "sealName": "dianqing",
+    "sealGlyph": "D",
+    "sealColor": [
+     "#1d3a5f",
+     "#3d6aa0"
+    ],
+    "dark": false,
+    "ring": "DELFT",
+    "mid": "1661",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/delft_stamp.jpg",
+   "art": "art/delft_s.jpg",
+   "place": "Delft, from the harbour",
+   "era": "May, seven in the morning",
+   "time": "Cloud passing, sun behind it",
+   "year": 1661
+  },
+  {
+   "id": "hunters",
+   "state": "opened",
+   "sent": 1794942720000,
+   "arrive": 1794969504000,
+   "env": {
+    "paper": "illum",
+    "seal": "wax",
+    "sealName": "shenhong",
+    "sealGlyph": "B",
+    "sealColor": [
+     "#5e1414",
+     "#9c2b22"
+    ],
+    "dark": false,
+    "ring": "FLANDERS",
+    "mid": "1565",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/hunters_stamp.jpg",
+   "art": "art/hunters_s.jpg",
+   "place": "Flanders, above the frozen pond",
+   "era": "January, late afternoon",
+   "time": "Hard frost",
+   "year": 1565
+  },
+  {
+   "id": "rail",
+   "state": "opened",
+   "sent": 1794709440000,
+   "arrive": 1794736224000,
+   "env": {
+    "paper": "kraft",
+    "seal": "wax",
+    "sealName": "mohei",
+    "sealGlyph": "T",
+    "sealColor": [
+     "#1c1c20",
+     "#4a4a52"
+    ],
+    "dark": false,
+    "ring": "MAIDENHEAD",
+    "mid": "1844",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/rail_stamp.jpg",
+   "art": "art/rail_s.jpg",
+   "place": "Maidenhead, the new bridge",
+   "era": "June",
+   "time": "Rain from the west",
+   "year": 1844
+  },
+  {
+   "id": "paris",
+   "state": "opened",
+   "sent": 1794476160000,
+   "arrive": 1794502944000,
+   "env": {
+    "paper": "nouveau",
+    "seal": "wax",
+    "sealName": "zi",
+    "sealGlyph": "P",
+    "sealColor": [
+     "#4b2a5e",
+     "#80589a"
+    ],
+    "dark": false,
+    "ring": "PARIS",
+    "mid": "1877",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/paris_stamp.jpg",
+   "art": "art/paris_s.jpg",
+   "place": "Paris, Place de Dublin",
+   "era": "spring",
+   "time": "Fine rain",
+   "year": 1877
+  },
+  {
+   "id": "havre",
+   "state": "opened",
+   "sent": 1794242880000,
+   "arrive": 1794269664000,
+   "env": {
+    "paper": "chart",
+    "seal": "wax",
+    "sealName": "shenhong",
+    "sealGlyph": "M",
+    "sealColor": [
+     "#5e1414",
+     "#9c2b22"
+    ],
+    "dark": false,
+    "ring": "LE HAVRE",
+    "mid": "1872",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/havre_stamp.jpg",
+   "art": "art/havre_s.jpg",
+   "place": "Le Havre, the old port",
+   "era": "November, just after seven",
+   "time": "Fog, a red sun",
+   "year": 1872
+  },
+  {
+   "id": "skagen",
+   "state": "opened",
+   "sent": 1794009600000,
+   "arrive": 1794036384000,
+   "env": {
+    "paper": "frost",
+    "seal": "wax",
+    "sealName": "dianqing",
+    "sealGlyph": "S",
+    "sealColor": [
+     "#1d3a5f",
+     "#3d6aa0"
+    ],
+    "dark": false,
+    "ring": "SKAGEN",
+    "mid": "1893",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/skagen_stamp.jpg",
+   "art": "art/skagen_s.jpg",
+   "place": "Skagen, the south beach",
+   "era": "July, the blue hour",
+   "time": "Still",
+   "year": 1893
+  },
+  {
+   "id": "ice",
+   "state": "opened",
+   "sent": 1793776320000,
+   "arrive": 1793803104000,
+   "env": {
+    "paper": "frost",
+    "seal": "wax",
+    "sealName": "mohei",
+    "sealGlyph": "N",
+    "sealColor": [
+     "#1c1c20",
+     "#4a4a52"
+    ],
+    "dark": false,
+    "ring": "THE ARCTIC",
+    "mid": "1824",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/ice_stamp.jpg",
+   "art": "art/ice_s.jpg",
+   "place": "The Arctic, nowhere in particular",
+   "era": "no season",
+   "time": "So cold it was quiet",
+   "year": 1824
+  },
+  {
+   "id": "dnieper",
+   "state": "opened",
+   "sent": 1793543040000,
+   "arrive": 1793569824000,
+   "env": {
+    "paper": "starmap",
+    "seal": "wax",
+    "sealName": "taolv",
+    "sealGlyph": "K",
+    "sealColor": [
+     "#2f5d4a",
+     "#5f9a80"
+    ],
+    "dark": true,
+    "ring": "KYIV",
+    "mid": "1880",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/dnieper_stamp.jpg",
+   "art": "art/dnieper_s.jpg",
+   "place": "Kyiv, above the Dnieper",
+   "era": "summer, past midnight",
+   "time": "A cloud with a hole in it",
+   "year": 1880
+  },
+  {
+   "id": "newyork",
+   "state": "opened",
+   "sent": 1793309760000,
+   "arrive": 1793336544000,
+   "env": {
+    "paper": "deco",
+    "seal": "wax",
+    "sealName": "zhuhong",
+    "sealGlyph": "V",
+    "sealColor": [
+     "#9e2a1e",
+     "#d0553c"
+    ],
+    "dark": false,
+    "ring": "NEW YORK",
+    "mid": "1916",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/newyork_stamp.jpg",
+   "art": "art/newyork_s.jpg",
+   "place": "New York, Fifth Avenue",
+   "era": "the fourth of July",
+   "time": "Hot, flags everywhere",
+   "year": 1916
+  },
+  {
+   "id": "cottage",
+   "state": "opened",
+   "sent": 1793076480000,
+   "arrive": 1793103264000,
+   "env": {
+    "paper": "north",
+    "seal": "wax",
+    "sealName": "taolv",
+    "sealGlyph": "H",
+    "sealColor": [
+     "#2f5d4a",
+     "#5f9a80"
+    ],
+    "dark": false,
+    "ring": "THE OSLOFJORD",
+    "mid": "1906",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/cottage_stamp.jpg",
+   "art": "art/cottage_s.jpg",
+   "place": "The Oslofjord, in the pines",
+   "era": "August, dusk",
+   "time": "Dry, smelling of resin",
+   "year": 1906
+  },
+  {
+   "id": "rondane",
+   "state": "opened",
+   "sent": 1792843200000,
+   "arrive": 1792869984000,
+   "env": {
+    "paper": "myth",
+    "seal": "wax",
+    "sealName": "dianqing",
+    "sealGlyph": "ᚱ",
+    "sealColor": [
+     "#1d3a5f",
+     "#3d6aa0"
+    ],
+    "dark": false,
+    "ring": "RONDANE",
+    "mid": "1914",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/rondane_stamp.jpg",
+   "art": "art/rondane_s.jpg",
+   "place": "Rondane, the mountains",
+   "era": "winter night",
+   "time": "One star",
+   "year": 1914
+  },
+  {
+   "id": "hardanger",
+   "state": "opened",
+   "sent": 1792609920000,
+   "arrive": 1792636704000,
+   "env": {
+    "paper": "celtic",
+    "seal": "wax",
+    "sealName": "jin",
+    "sealGlyph": "W",
+    "sealColor": [
+     "#b98a2e",
+     "#e2bd68"
+    ],
+    "dark": false,
+    "ring": "HARDANGERFJORD",
+    "mid": "1848",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/hardanger_stamp.jpg",
+   "art": "art/hardanger_s.jpg",
+   "place": "Hardangerfjord",
+   "era": "June, a wedding",
+   "time": "The warmest day of the year",
+   "year": 1848
+  },
+  {
+   "id": "magpie",
+   "state": "arrived",
+   "sent": 1796575680000,
+   "arrive": 1796602464000,
+   "env": {
+    "paper": "herbarium",
+    "seal": "wax",
+    "sealName": "zi",
+    "sealGlyph": "C",
+    "sealColor": [
+     "#4b2a5e",
+     "#80589a"
+    ],
+    "dark": false,
+    "ring": "ÉTRETAT",
+    "mid": "1869",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/magpie_stamp.jpg"
+  },
+  {
+   "id": "atake",
+   "state": "arrived",
+   "sent": 1796342400000,
+   "arrive": 1796369184000,
+   "env": {
+    "paper": "song",
+    "seal": "chop",
+    "sealName": "zhuhong",
+    "sealGlyph": "雨",
+    "sealColor": [
+     "#9e2a1e",
+     "#d0553c"
+    ],
+    "dark": false,
+    "ring": "EDO",
+    "mid": "1857",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/atake_stamp.jpg"
+  },
+  {
+   "id": "ninth",
+   "state": "arrived",
+   "sent": 1796109120000,
+   "arrive": 1796135904000,
+   "env": {
+    "paper": "greek",
+    "seal": "wax",
+    "sealName": "jin",
+    "sealGlyph": "IX",
+    "sealColor": [
+     "#b98a2e",
+     "#e2bd68"
+    ],
+    "dark": false,
+    "ring": "THE BLACK SEA",
+    "mid": "1850",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/ninth_stamp.jpg"
+  },
+  {
+   "id": "river",
+   "state": "opened",
+   "sent": 1791676800000,
+   "arrive": 1791703584000,
+   "env": {
+    "paper": "byzantine",
+    "seal": "wax",
+    "sealName": "taolv",
+    "sealGlyph": "∞",
+    "sealColor": [
+     "#2f5d4a",
+     "#5f9a80"
+    ],
+    "dark": false,
+    "ring": "A RIVER WITHOUT A NAME",
+    "mid": "—",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/river_stamp.jpg",
+   "art": "art/river_s.jpg",
+   "place": "A river without a name",
+   "era": "no year",
+   "time": "Warm. It felt like morning for a long time"
+  },
+  {
+   "id": "fog",
+   "state": "arrived",
+   "sent": 1796808960000,
+   "arrive": 1796835744000,
+   "env": {
+    "paper": "ink",
+    "seal": "chop",
+    "sealName": "mohei",
+    "sealGlyph": "上",
+    "sealColor": [
+     "#1c1c20",
+     "#4a4a52"
+    ],
+    "dark": false,
+    "ring": "ABOVE THE FOG",
+    "mid": "—",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/fog_stamp.jpg"
+  },
+  {
+   "id": "next",
+   "state": "transit",
+   "sent": 1796851296000,
+   "arrive": 1796872896000
+  }
+ ],
+ "foot": [
+  {
+   "id": "kambara",
+   "place": "Kambara, the post road",
+   "era": "midwinter, evening",
+   "time": "Snow, no wind",
+   "year": 1833,
+   "geo": [
+    35.12,
+    138.6
+   ]
+  },
+  {
+   "id": "rhone",
+   "place": "Arles, by the Rhône",
+   "era": "September, night",
+   "time": "Clear, every star out",
+   "year": 1888,
+   "geo": [
+    43.68,
+    4.63
+   ]
+  },
+  {
+   "id": "wave",
+   "place": "Off Kanagawa",
+   "era": "early spring, morning",
+   "time": "High sea, clear far away",
+   "year": 1831,
+   "geo": [
+    35.25,
+    139.55
+   ]
+  },
+  {
+   "id": "delft",
+   "place": "Delft, from the harbour",
+   "era": "May, seven in the morning",
+   "time": "Cloud passing, sun behind it",
+   "year": 1661,
+   "geo": [
+    52.0,
+    4.36
+   ]
+  },
+  {
+   "id": "hunters",
+   "place": "Flanders, above the frozen pond",
+   "era": "January, late afternoon",
+   "time": "Hard frost",
+   "year": 1565,
+   "geo": [
+    51.05,
+    3.73
+   ]
+  },
+  {
+   "id": "rail",
+   "place": "Maidenhead, the new bridge",
+   "era": "June",
+   "time": "Rain from the west",
+   "year": 1844,
+   "geo": [
+    51.52,
+    -0.7
+   ]
+  },
+  {
+   "id": "paris",
+   "place": "Paris, Place de Dublin",
+   "era": "spring",
+   "time": "Fine rain",
+   "year": 1877,
+   "geo": [
+    48.88,
+    2.33
+   ]
+  },
+  {
+   "id": "havre",
+   "place": "Le Havre, the old port",
+   "era": "November, just after seven",
+   "time": "Fog, a red sun",
+   "year": 1872,
+   "geo": [
+    49.48,
+    0.11
+   ]
+  },
+  {
+   "id": "skagen",
+   "place": "Skagen, the south beach",
+   "era": "July, the blue hour",
+   "time": "Still",
+   "year": 1893,
+   "geo": [
+    57.72,
+    10.6
+   ]
+  },
+  {
+   "id": "ice",
+   "place": "The Arctic, nowhere in particular",
+   "era": "no season",
+   "time": "So cold it was quiet",
+   "year": 1824,
+   "geo": [
+    78.0,
+    15.0
+   ]
+  },
+  {
+   "id": "dnieper",
+   "place": "Kyiv, above the Dnieper",
+   "era": "summer, past midnight",
+   "time": "A cloud with a hole in it",
+   "year": 1880,
+   "geo": [
+    50.45,
+    30.55
+   ]
+  },
+  {
+   "id": "newyork",
+   "place": "New York, Fifth Avenue",
+   "era": "the fourth of July",
+   "time": "Hot, flags everywhere",
+   "year": 1916,
+   "geo": [
+    40.76,
+    -73.97
+   ]
+  },
+  {
+   "id": "cottage",
+   "place": "The Oslofjord, in the pines",
+   "era": "August, dusk",
+   "time": "Dry, smelling of resin",
+   "year": 1906,
+   "geo": [
+    59.2,
+    10.5
+   ]
+  },
+  {
+   "id": "rondane",
+   "place": "Rondane, the mountains",
+   "era": "winter night",
+   "time": "One star",
+   "year": 1914,
+   "geo": [
+    61.95,
+    9.8
+   ]
+  },
+  {
+   "id": "hardanger",
+   "place": "Hardangerfjord",
+   "era": "June, a wedding",
+   "time": "The warmest day of the year",
+   "year": 1848,
+   "geo": [
+    60.2,
+    6.3
+   ]
+  },
+  {
+   "id": "magpie",
+   "place": "Étretat, a field gate",
+   "era": "January, noon",
+   "time": "Sun on new snow",
+   "year": 1869,
+   "geo": [
+    49.7,
+    0.2
+   ]
+  },
+  {
+   "id": "atake",
+   "place": "Edo, the Great Bridge",
+   "era": "high summer",
+   "time": "It started all at once",
+   "year": 1857,
+   "geo": [
+    35.69,
+    139.79
+   ]
+  },
+  {
+   "id": "ninth",
+   "place": "The Black Sea, off Feodosia",
+   "era": "after the storm, dawn",
+   "time": "The last of the waves",
+   "year": 1850,
+   "geo": [
+    44.8,
+    35.6
+   ]
+  },
+  {
+   "id": "river",
+   "place": "A river without a name",
+   "era": "no year",
+   "time": "Warm. It felt like morning for a long time"
+  },
+  {
+   "id": "fog",
+   "place": "Above the fog",
+   "era": "no hour",
+   "time": "Nothing below but white"
+  }
+ ],
+ "full": {
+  "kambara": {
+   "id": "kambara",
+   "state": "opened",
+   "sent": 1795875840000,
+   "arrive": 1795902624000,
+   "env": {
+    "paper": "wa",
+    "seal": "chop",
+    "sealName": "zhuhong",
+    "sealGlyph": "雪",
+    "sealColor": [
+     "#9e2a1e",
+     "#d0553c"
+    ],
+    "dark": false,
+    "ring": "KAMBARA",
+    "mid": "1833",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/kambara_stamp.jpg",
+   "art": "art/kambara.jpg",
+   "place": "Kambara, the post road",
+   "era": "midwinter, evening",
+   "time": "Snow, no wind",
+   "year": 1833,
+   "body": "I came down the road after dark, or what would have been dark. With that much snow it never quite gets there. The whole valley was the colour of paper.\n\nNobody was talking. Three people passed me, one with an umbrella folded down so far that he was all umbrella and legs. They did not look up. I do not think they were unfriendly. The snow had asked for quiet and they had agreed.\n\nHere is what I wanted to tell you. It does not snow in this village. I asked, the next morning, and they laughed at me. It is by the sea, it is warm, there has not been snow like that in anybody’s life.\n\n· · ·\n\nSo either I was somewhere else, or I was there on a night that has not happened. I have stopped minding which. I had snow on both shoulders when I left, and it was cold, and it took its time melting.\n\nSome places are kept only because one person looked at them carefully. I think that is most of them.\n\nI am sending it to you so that there are two of us.",
+   "back": "The whole village had gone quiet under the snow. Three people were still out, and none of them looked up. I could hear the straw of their coats.",
+   "letter": "washi",
+   "enclosures": [
+    {
+     "name": "A bit of straw",
+     "note": "From a coat. It still smells of snow",
+     "svg": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'><g fill='none' stroke-width='5' stroke-linecap='round'><path d='M46 158 C80 120 120 90 158 42' stroke='#c9a95c'/><path d='M58 162 C90 128 126 96 150 66' stroke='#dcc27e'/><path d='M40 146 C72 112 108 84 140 44' stroke='#b8964a'/><path d='M84 124 C92 116 104 122 98 132' stroke='#8a6d33'/></g></svg>"
+    }
+   ],
+   "song": "music/kambara.m4a",
+   "songTitle": "Nocturne, Op. 15 No. 1 · Chopin"
+  },
+  "rhone": {
+   "id": "rhone",
+   "state": "opened",
+   "sent": 1795642560000,
+   "arrive": 1795669344000,
+   "env": {
+    "paper": "victorian",
+    "seal": "wax",
+    "sealName": "jin",
+    "sealGlyph": "R",
+    "sealColor": [
+     "#b98a2e",
+     "#e2bd68"
+    ],
+    "dark": false,
+    "ring": "ARLES",
+    "mid": "1888",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/rhone_stamp.jpg",
+   "art": "art/rhone.jpg",
+   "place": "Arles, by the Rhône",
+   "era": "September, night",
+   "time": "Clear, every star out",
+   "year": 1888,
+   "body": "The gaslights are new. People walk down after supper just to look at them, and then, because they are already there, they look at the rest of it.\n\nA man was painting by the water. He had stuck candles to the brim of his hat so that he could see the colours, and wax was running down onto his collar. I asked whether the stars were not enough. He said they were too much, that was the trouble.\n\nI know how the evening goes on from here. I know about the house, and the letters, and the summer after next. I stood there and knew it, and he squeezed out more blue.\n\n· · ·\n\nYou asked me once why I do not warn people. This is why. He was happy. It was a quarter past nine and the river was doing exactly what he wanted.\n\nTime is not a thing that takes the evening away. It is the thing the evening is made of.\n\nI bought him a coffee. He drew the cup.",
+   "back": "They have just put gaslights along the quay, and the river has not got used to them yet. It keeps pulling the reflections longer, as if to see where they end.",
+   "letter": "writing",
+   "enclosures": [
+    {
+     "name": "A candle end",
+     "note": "It has been to the river",
+     "svg": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'><g stroke='#8a7a5c' stroke-width='3' stroke-linejoin='round'><path d='M84 170 V96 C84 88 116 88 116 96 V170Z' fill='#fbf5e6'/><path d='M84 112 C78 120 82 132 86 126' fill='#fbf5e6'/><path d='M100 90 V78' stroke-linecap='round'/><path d='M100 76 C88 62 96 48 100 36 C104 48 112 62 100 76Z' fill='#f6c65b' stroke='#d79a35'/><ellipse cx='100' cy='172' rx='34' ry='8' fill='#e9dcc0'/></g></svg>"
+    }
+   ],
+   "song": "music/rhone.m4a",
+   "songTitle": "Gymnopédie No. 1 · Satie"
+  },
+  "wave": {
+   "id": "wave",
+   "state": "opened",
+   "sent": 1795409280000,
+   "arrive": 1795436064000,
+   "env": {
+    "paper": "lacquer",
+    "seal": "chop",
+    "sealName": "zhuhong",
+    "sealGlyph": "海",
+    "sealColor": [
+     "#9e2a1e",
+     "#d0553c"
+    ],
+    "dark": true,
+    "ring": "OFF KANAGAWA",
+    "mid": "1831",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/wave_stamp.jpg",
+   "art": "art/wave.jpg",
+   "place": "Off Kanagawa",
+   "era": "early spring, morning",
+   "time": "High sea, clear far away",
+   "year": 1831,
+   "body": "For one second the wave was taller than the mountain. Then it was water again, and the mountain had not moved.\n\nI counted afterwards. It was not even a second. But everyone in the boats will tell it for the rest of their lives, so how long was it, really?",
+   "back": "For one second the wave was taller than the mountain. Then it was water again, and the mountain had not moved.",
+   "letter": "",
+   "enclosures": []
+  },
+  "delft": {
+   "id": "delft",
+   "state": "opened",
+   "sent": 1795176000000,
+   "arrive": 1795202784000,
+   "env": {
+    "paper": "venice",
+    "seal": "wax",
+    "sealName": "dianqing",
+    "sealGlyph": "D",
+    "sealColor": [
+     "#1d3a5f",
+     "#3d6aa0"
+    ],
+    "dark": false,
+    "ring": "DELFT",
+    "mid": "1661",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/delft_stamp.jpg",
+   "art": "art/delft.jpg",
+   "place": "Delft, from the harbour",
+   "era": "May, seven in the morning",
+   "time": "Cloud passing, sun behind it",
+   "year": 1661,
+   "body": "The clock on the gate says ten past seven. I stayed until the light had moved one roof to the right.\n\nSomeone will paint this and spend years on it. The morning itself took about an hour.",
+   "back": "The clock on the gate says ten past seven. I stayed until the light had moved one roof to the right.",
+   "letter": "",
+   "enclosures": []
+  },
+  "hunters": {
+   "id": "hunters",
+   "state": "opened",
+   "sent": 1794942720000,
+   "arrive": 1794969504000,
+   "env": {
+    "paper": "illum",
+    "seal": "wax",
+    "sealName": "shenhong",
+    "sealGlyph": "B",
+    "sealColor": [
+     "#5e1414",
+     "#9c2b22"
+    ],
+    "dark": false,
+    "ring": "FLANDERS",
+    "mid": "1565",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/hunters_stamp.jpg",
+   "art": "art/hunters.jpg",
+   "place": "Flanders, above the frozen pond",
+   "era": "January, late afternoon",
+   "time": "Hard frost",
+   "year": 1565,
+   "body": "The hunters came home with one fox. Below them the whole valley was skating. The dogs were the only ones who looked sorry.\n\nIt was the coldest winter anyone remembered. They did not know that it would be remembered for being beautiful.",
+   "back": "The hunters came home with one fox. Below them the whole valley was skating. The dogs were the only ones who looked sorry.",
+   "letter": "",
+   "enclosures": []
+  },
+  "rail": {
+   "id": "rail",
+   "state": "opened",
+   "sent": 1794709440000,
+   "arrive": 1794736224000,
+   "env": {
+    "paper": "kraft",
+    "seal": "wax",
+    "sealName": "mohei",
+    "sealGlyph": "T",
+    "sealColor": [
+     "#1c1c20",
+     "#4a4a52"
+    ],
+    "dark": false,
+    "ring": "MAIDENHEAD",
+    "mid": "1844",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/rail_stamp.jpg",
+   "art": "art/rail.jpg",
+   "place": "Maidenhead, the new bridge",
+   "era": "June",
+   "time": "Rain from the west",
+   "year": 1844,
+   "body": "A hare was running ahead of the train. It was winning when I last saw it.\n\nEveryone on the bridge said the same thing: that the world had become smaller this year. I thought it had only become faster, which is not the same.",
+   "back": "A hare was running ahead of the train. It was winning when I last saw it.",
+   "letter": "",
+   "enclosures": []
+  },
+  "paris": {
+   "id": "paris",
+   "state": "opened",
+   "sent": 1794476160000,
+   "arrive": 1794502944000,
+   "env": {
+    "paper": "nouveau",
+    "seal": "wax",
+    "sealName": "zi",
+    "sealGlyph": "P",
+    "sealColor": [
+     "#4b2a5e",
+     "#80589a"
+    ],
+    "dark": false,
+    "ring": "PARIS",
+    "mid": "1877",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/paris_stamp.jpg",
+   "art": "art/paris.jpg",
+   "place": "Paris, Place de Dublin",
+   "era": "spring",
+   "time": "Fine rain",
+   "year": 1877,
+   "body": "Everybody has the same umbrella. They bought it this year, they all think they chose it.\n\nThe paving stones are brand new and so are the houses. In a hundred years people will come here to look at something old.",
+   "back": "Everybody has the same umbrella. They bought it this year, they all think they chose it.",
+   "letter": "",
+   "enclosures": []
+  },
+  "havre": {
+   "id": "havre",
+   "state": "opened",
+   "sent": 1794242880000,
+   "arrive": 1794269664000,
+   "env": {
+    "paper": "chart",
+    "seal": "wax",
+    "sealName": "shenhong",
+    "sealGlyph": "M",
+    "sealColor": [
+     "#5e1414",
+     "#9c2b22"
+    ],
+    "dark": false,
+    "ring": "LE HAVRE",
+    "mid": "1872",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/havre_stamp.jpg",
+   "art": "art/havre.jpg",
+   "place": "Le Havre, the old port",
+   "era": "November, just after seven",
+   "time": "Fog, a red sun",
+   "year": 1872,
+   "body": "The sun came up like a coal. For about four minutes the water had no colour of its own.\n\nI asked a man what he was painting so quickly. He said, before it goes. He did not say what.",
+   "back": "The sun came up like a coal. For about four minutes the water had no colour of its own.",
+   "letter": "",
+   "enclosures": []
+  },
+  "skagen": {
+   "id": "skagen",
+   "state": "opened",
+   "sent": 1794009600000,
+   "arrive": 1794036384000,
+   "env": {
+    "paper": "frost",
+    "seal": "wax",
+    "sealName": "dianqing",
+    "sealGlyph": "S",
+    "sealColor": [
+     "#1d3a5f",
+     "#3d6aa0"
+    ],
+    "dark": false,
+    "ring": "SKAGEN",
+    "mid": "1893",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/skagen_stamp.jpg",
+   "art": "art/skagen.jpg",
+   "place": "Skagen, the south beach",
+   "era": "July, the blue hour",
+   "time": "Still",
+   "year": 1893,
+   "body": "In summer it does not get dark here, it only gets blue. Two friends walked up the beach and the evening waited for them.\n\nWhen they were far enough away I could not tell whether they were still walking. The sea made the same sound either way.",
+   "back": "In summer it does not get dark here, it only gets blue. Two friends walked up the beach and the evening waited for them.",
+   "letter": "cold",
+   "enclosures": [
+    {
+     "name": "A shell",
+     "note": "Hold it to your ear. It is still evening in there",
+     "svg": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'><g fill='none' stroke='#8a7a5c' stroke-width='3' stroke-linecap='round'><path d='M100 160 C40 150 25 95 60 60 C80 40 120 40 140 60 C175 95 160 150 100 160Z' fill='#f7efe0'/><path d='M100 158 L64 62 M100 158 L86 48 M100 158 L114 48 M100 158 L136 62 M100 158 L44 92 M100 158 L156 92' stroke='#c9b48c'/></g></svg>"
+    }
+   ]
+  },
+  "ice": {
+   "id": "ice",
+   "state": "opened",
+   "sent": 1793776320000,
+   "arrive": 1793803104000,
+   "env": {
+    "paper": "frost",
+    "seal": "wax",
+    "sealName": "mohei",
+    "sealGlyph": "N",
+    "sealColor": [
+     "#1c1c20",
+     "#4a4a52"
+    ],
+    "dark": false,
+    "ring": "THE ARCTIC",
+    "mid": "1824",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/ice_stamp.jpg",
+   "art": "art/ice.jpg",
+   "place": "The Arctic, nowhere in particular",
+   "era": "no season",
+   "time": "So cold it was quiet",
+   "year": 1824,
+   "body": "A ship is under here somewhere. The ice has been closing over it slowly, like someone folding a letter.\n\nI left nothing. There was nowhere to put it.",
+   "back": "A ship is under here somewhere. The ice has been closing over it slowly, like someone folding a letter.",
+   "letter": "cold",
+   "enclosures": []
+  },
+  "dnieper": {
+   "id": "dnieper",
+   "state": "opened",
+   "sent": 1793543040000,
+   "arrive": 1793569824000,
+   "env": {
+    "paper": "starmap",
+    "seal": "wax",
+    "sealName": "taolv",
+    "sealGlyph": "K",
+    "sealColor": [
+     "#2f5d4a",
+     "#5f9a80"
+    ],
+    "dark": true,
+    "ring": "KYIV",
+    "mid": "1880",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/dnieper_stamp.jpg",
+   "art": "art/dnieper.jpg",
+   "place": "Kyiv, above the Dnieper",
+   "era": "summer, past midnight",
+   "time": "A cloud with a hole in it",
+   "year": 1880,
+   "body": "The river was lit and nothing else was. Somebody had left one window on. I think they were reading.\n\nIn the city they queue for hours to see a painting of this, and look behind the canvas for a lamp.",
+   "back": "The river was lit and nothing else was. Somebody had left one window on. I think they were reading.",
+   "letter": "",
+   "enclosures": []
+  },
+  "newyork": {
+   "id": "newyork",
+   "state": "opened",
+   "sent": 1793309760000,
+   "arrive": 1793336544000,
+   "env": {
+    "paper": "deco",
+    "seal": "wax",
+    "sealName": "zhuhong",
+    "sealGlyph": "V",
+    "sealColor": [
+     "#9e2a1e",
+     "#d0553c"
+    ],
+    "dark": false,
+    "ring": "NEW YORK",
+    "mid": "1916",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/newyork_stamp.jpg",
+   "art": "art/newyork.jpg",
+   "place": "New York, Fifth Avenue",
+   "era": "the fourth of July",
+   "time": "Hot, flags everywhere",
+   "year": 1916,
+   "body": "You cannot see the street for flags. A boy asked me what day it was and I told him. He said no, what day is it really.\n\nI have been thinking about it since.",
+   "back": "You cannot see the street for flags. A boy asked me what day it was and I told him. He said no, what day is it really.",
+   "letter": "",
+   "enclosures": [],
+   "song": "music/newyork.m4a",
+   "songTitle": "Maple Leaf Rag · U.S. Marine Band, 1906"
+  },
+  "cottage": {
+   "id": "cottage",
+   "state": "opened",
+   "sent": 1793076480000,
+   "arrive": 1793103264000,
+   "env": {
+    "paper": "north",
+    "seal": "wax",
+    "sealName": "taolv",
+    "sealGlyph": "H",
+    "sealColor": [
+     "#2f5d4a",
+     "#5f9a80"
+    ],
+    "dark": false,
+    "ring": "THE OSLOFJORD",
+    "mid": "1906",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/cottage_stamp.jpg",
+   "art": "art/cottage.jpg",
+   "place": "The Oslofjord, in the pines",
+   "era": "August, dusk",
+   "time": "Dry, smelling of resin",
+   "year": 1906,
+   "body": "One white house behind all those trees. I did not knock. It was enough to know that the light was on.\n\nIf you ever build a house, build it where a stranger can see it and feel better.",
+   "back": "One white house behind all those trees. I did not knock. It was enough to know that the light was on.",
+   "letter": "",
+   "enclosures": []
+  },
+  "rondane": {
+   "id": "rondane",
+   "state": "opened",
+   "sent": 1792843200000,
+   "arrive": 1792869984000,
+   "env": {
+    "paper": "myth",
+    "seal": "wax",
+    "sealName": "dianqing",
+    "sealGlyph": "ᚱ",
+    "sealColor": [
+     "#1d3a5f",
+     "#3d6aa0"
+    ],
+    "dark": false,
+    "ring": "RONDANE",
+    "mid": "1914",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/rondane_stamp.jpg",
+   "art": "art/rondane.jpg",
+   "place": "Rondane, the mountains",
+   "era": "winter night",
+   "time": "One star",
+   "year": 1914,
+   "body": "Fourteen years he tried to paint these mountains. They were not waiting for him. They were just not in a hurry.\n\nIt is the bluest place I have been. Even my breath was blue.",
+   "back": "Fourteen years he tried to paint these mountains. They were not waiting for him. They were just not in a hurry.",
+   "letter": "",
+   "enclosures": []
+  },
+  "hardanger": {
+   "id": "hardanger",
+   "state": "opened",
+   "sent": 1792609920000,
+   "arrive": 1792636704000,
+   "env": {
+    "paper": "celtic",
+    "seal": "wax",
+    "sealName": "jin",
+    "sealGlyph": "W",
+    "sealColor": [
+     "#b98a2e",
+     "#e2bd68"
+    ],
+    "dark": false,
+    "ring": "HARDANGERFJORD",
+    "mid": "1848",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/hardanger_stamp.jpg",
+   "art": "art/hardanger.jpg",
+   "place": "Hardangerfjord",
+   "era": "June, a wedding",
+   "time": "The warmest day of the year",
+   "year": 1848,
+   "body": "The church is on the other side, so the whole wedding goes by boat. The fiddler never stopped. The mountains joined in, a little late.\n\nI was given cake by someone who thought I was a cousin.",
+   "back": "The church is on the other side, so the whole wedding goes by boat. The fiddler never stopped. The mountains joined in, a little late.",
+   "letter": "",
+   "enclosures": [],
+   "song": "music/hardanger.m4a",
+   "songTitle": "Morning Mood · Grieg"
+  },
+  "magpie": {
+   "id": "magpie",
+   "state": "opened",
+   "sent": 1796575680000,
+   "arrive": 1796602464000,
+   "env": {
+    "paper": "herbarium",
+    "seal": "wax",
+    "sealName": "zi",
+    "sealGlyph": "C",
+    "sealColor": [
+     "#4b2a5e",
+     "#80589a"
+    ],
+    "dark": false,
+    "ring": "ÉTRETAT",
+    "mid": "1869",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/magpie_stamp.jpg",
+   "art": "art/magpie.jpg",
+   "place": "Étretat, a field gate",
+   "era": "January, noon",
+   "time": "Sun on new snow",
+   "body": "Snow is not white. I looked for an hour. It is blue, and pink, and where the bird sat it was yellow.\n\nThe magpie left before I did. The gate still had the mark.",
+   "back": "Snow is not white. I looked for an hour. It is blue, and pink, and where the bird sat it was yellow.",
+   "letter": "",
+   "enclosures": [],
+   "year": 1869
+  },
+  "atake": {
+   "id": "atake",
+   "state": "opened",
+   "sent": 1796342400000,
+   "arrive": 1796369184000,
+   "env": {
+    "paper": "song",
+    "seal": "chop",
+    "sealName": "zhuhong",
+    "sealGlyph": "雨",
+    "sealColor": [
+     "#9e2a1e",
+     "#d0553c"
+    ],
+    "dark": false,
+    "ring": "EDO",
+    "mid": "1857",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/atake_stamp.jpg",
+   "art": "art/atake.jpg",
+   "place": "Edo, the Great Bridge",
+   "era": "high summer",
+   "time": "It started all at once",
+   "body": "Six people on the bridge, and the rain caught every one of them at the same moment. After that they were together.\n\nNobody spoke. But at the far end two of them waited for a third.",
+   "back": "Six people on the bridge, and the rain caught every one of them at the same moment. After that they were together.",
+   "letter": "",
+   "enclosures": [],
+   "year": 1857
+  },
+  "ninth": {
+   "id": "ninth",
+   "state": "opened",
+   "sent": 1796109120000,
+   "arrive": 1796135904000,
+   "env": {
+    "paper": "greek",
+    "seal": "wax",
+    "sealName": "jin",
+    "sealGlyph": "IX",
+    "sealColor": [
+     "#b98a2e",
+     "#e2bd68"
+    ],
+    "dark": false,
+    "ring": "THE BLACK SEA",
+    "mid": "1850",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/ninth_stamp.jpg",
+   "art": "art/ninth.jpg",
+   "place": "The Black Sea, off Feodosia",
+   "era": "after the storm, dawn",
+   "time": "The last of the waves",
+   "body": "Sailors say the ninth wave is the worst one. Then they count again from one, because there is nothing else to do.\n\nThe sky was already gold. Morning does not check whether you are ready.",
+   "back": "Sailors say the ninth wave is the worst one. Then they count again from one, because there is nothing else to do.",
+   "letter": "",
+   "enclosures": [],
+   "year": 1850
+  },
+  "river": {
+   "id": "river",
+   "state": "opened",
+   "sent": 1791676800000,
+   "arrive": 1791703584000,
+   "env": {
+    "paper": "byzantine",
+    "seal": "wax",
+    "sealName": "taolv",
+    "sealGlyph": "∞",
+    "sealColor": [
+     "#2f5d4a",
+     "#5f9a80"
+    ],
+    "dark": false,
+    "ring": "A RIVER WITHOUT A NAME",
+    "mid": "—",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/river_stamp.jpg",
+   "art": "art/river.jpg",
+   "place": "A river without a name",
+   "era": "no year",
+   "time": "Warm. It felt like morning for a long time",
+   "body": "There is a boat tied up at the bend and nobody looks after it. You get in, and it goes.\n\nAt first I tried to steer. The water was so slow that I thought it was letting me. Later I saw that it had simply been going the same way.\n\nOn the left bank someone in white was waving. I waved back. Every time the river turned I thought that was the last of them, and then there they were again, a little smaller.\n\n· · ·\n\nPeople always ask what I would change. I used to have a list. I would have stopped the train, kept the house, gone back for the umbrella. But if you pull out one evening, all the others come with it, and some of those were yours.\n\nSo now I only look carefully, and write it down, and send it to you. That turns out to be a way of going back. It may be the only one that does not break anything.\n\nThe boat is still there. I left it facing your way.",
+   "back": "You can take a boat here, but only one way. Someone on the bank waves until you are out of sight. I think it is always the same someone.",
+   "letter": "vellum",
+   "enclosures": [],
+   "song": "music/river.m4a",
+   "songTitle": "Sonata D. 664, Andante · Schubert"
+  },
+  "fog": {
+   "id": "fog",
+   "state": "opened",
+   "sent": 1796808960000,
+   "arrive": 1796835744000,
+   "env": {
+    "paper": "ink",
+    "seal": "chop",
+    "sealName": "mohei",
+    "sealGlyph": "上",
+    "sealColor": [
+     "#1c1c20",
+     "#4a4a52"
+    ],
+    "dark": false,
+    "ring": "ABOVE THE FOG",
+    "mid": "—",
+    "to": "For You",
+    "from": "From the Traveller",
+    "vertical": false
+   },
+   "stamp": "art/fog_stamp.jpg",
+   "art": "art/fog.jpg",
+   "place": "Above the fog",
+   "era": "no hour",
+   "time": "Nothing below but white",
+   "body": "From up here every year looks the same height.\n\nI stood where you would have stood, and left you some room.",
+   "back": "From up here every year looks the same height.",
+   "letter": "",
+   "enclosures": []
+  }
+ }
+}

@@ -27,6 +27,16 @@ export function query({prompt,options}){return {close(){},async *[Symbol.asyncIt
  let text='测试回复';
  if(current.includes('PROTOCOL_WRAPPER_TEST'))text='<response>干净正文。\\n</response>';
  if(current.includes('SLEEP_NAG_BLOCK')){if(!options.hooks.Stop?.length)throw Error('MISSING_STOP_HOOK');text='早点睡，晚安。';}
+ if(!summarizing&&current.includes('POSTCARDS_MEME_TEST')){
+  const tools=options.mcpServers.lumi.tools;
+  const cards=tools.find(t=>t.name==='postcards'),memes=tools.find(t=>t.name==='meme_radar');
+  if(!cards||!memes)throw Error('MISSING_COMPANION_TOOLS');
+  const schema=await cards.handler({action:'schema'});if(schema.isError)throw Error('POSTCARDS_SCHEMA_ERROR');
+  const found=await memes.handler({action:'list'});if(found.isError)throw Error('MEME_DATABASE_ERROR');
+  const hook=options.hooks.UserPromptSubmit.at(-1).hooks[0];
+  const context=await hook({session_id:session,prompt:'This is not the original user input'});
+  if(!context.hookSpecificOutput?.additionalContext?.includes('梗雷达'))throw Error('MEME_NATIVE_HOOK_NOT_INJECTED');
+ }
  if(!summarizing&&current.includes('MEMORY_TEST')){const tools=options.mcpServers.lumi.tools;await tools.find(t=>t.name==='memory_search').handler({query:'共同回忆'});if(tools.some(t=>['memory_write','memory_update'].includes(t.name)))throw Error('MEMORY_WRITE_TOOL_MUST_BE_DISABLED');text+='<memory>合成记忆</memory>';}
  if(!summarizing&&current.includes('ICLOUD_TEST')){const tools=options.mcpServers.lumi.tools;for(const name of ['calendar_list','calendar_search','calendar_create','calendar_update','calendar_delete','calendar_set_alarm'])if(!tools.some(t=>t.name===name))throw Error('ICLOUD_TOOL_MISSING');const r=await tools.find(t=>t.name==='calendar_create').handler({operation_id:'sdk-calendar-create',title:'模拟留言 🌷',starts_at:'2037-01-01',all_day:true});if(!JSON.parse(r.content[0].text).confirmed)throw Error('ICLOUD_WRITE_FAILED');}
  if(!summarizing&&current.includes('DREAMVAULT_TEST')){const tool=options.mcpServers.lumi.tools.find(t=>t.name==='dreamvault');const result=await tool.handler({action:'write',operation_id:'sdk-dreamvault-test',title:'合成梦页',content:'DREAMVAULT_SELECTED_BODY',visibility:'hidden',hidden_reason:'PRIVATE_DREAM_REASON'});if(!JSON.parse(result.content[0].text).wrote)throw Error('DREAMVAULT_WRITE_FAILED');}
@@ -79,7 +89,7 @@ const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
     assert.equal((await (await fetch(base+'/v1/settings/proactive',{headers})).json()).scheduleMode,'ai');
     await fetch(base+'/v1/settings/proactive',{method:'PUT',headers,body:JSON.stringify({enabled:false,scheduleMode:'fixed',intervalMin:18})});
     const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jhT8AAAAASUVORK5CYII=';
-    const first=await chat('MEMORY_TEST STUDIO_TEST EVENTIDE_TEST ICLOUD_TEST DREAMVAULT_TEST',{images:[image],stream:true});
+    const first=await chat('MEMORY_TEST STUDIO_TEST EVENTIDE_TEST ICLOUD_TEST DREAMVAULT_TEST POSTCARDS_MEME_TEST 对线',{images:[image],stream:true});
     const earlyReader=first.clone().body.getReader();let earlyText='';
     while(!earlyText.includes('\"type\":\"text\"')){const part=await earlyReader.read();assert.ok(!part.done,'clean visible text must precede slow memory completion');earlyText+=new TextDecoder().decode(part.value);}
     assert.equal(await readFile(join(dir,'memory-done'),'utf8').then(()=>true,()=>false),false,'frontend receives visible text before the memory service completes');

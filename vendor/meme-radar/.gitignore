@@ -1,0 +1,29 @@
+# 密钥与本地环境
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+
+# 数据库、运行状态与日志
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.jsonl
+*.log
+seen.json
+seen.json.tmp
+data/
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# 备份与临时文件
+*.bak*
+*.tmp
+.DS_Store
+Thumbs.db
