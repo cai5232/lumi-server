@@ -4016,7 +4016,14 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
   });
   if (postcardContext) await postcards.ack(thread.id,postcardContext.ids).catch(()=>console.warn("[postcards] context acknowledgement deferred"));
   if (selectedDreamContext) dreamvault.commitContext(thread.id, selectedDreamContext.receipt);
-  return { harnessReceipt: proactive && customProvider?.runtime === "kimi-harness" ? harnessTurn?.receipt : null, silentWake, requestFailureIDs: ["kimi-harness", "kimi-acp"].includes(customProvider?.runtime) ? incrementalFailures.ids : failureTimeline.flatMap(failure => failure.ids), commandFeedbackIDs: commandFeedback.map(item => item.id), content, thinking, toolCalls, htmlContent: photoCard?.htmlContent || htmlBlock?.htmlContent || null, htmlTitle: photoCard?.htmlTitle || htmlBlock?.htmlTitle || null, memorySaved, speechText, optionItems, callDecision, callUserText, sentinelDecision, emotionUpdate, galleryCollection, diaryEntry, diaryAction, promiseAlarmDecision, calendarEvents, modelContent: safeModelContent, userModelContent, cacheSystem, cacheRequestStartedAt, cacheKeepaliveMessages, cacheContinuity, measuredInputTokens, compactionApplied, compactionDirectivePresent: false, _assoc: assocResult ? { scope: assocResult.scope, item: assocItem, userText: assocLatestText } : null };
+  // 给前端「想到了什么」气泡：联想命中（逐字窗口）+ 本轮直接检索到的记忆原文。
+  const memoryHighlights = [
+    ...(assocBlock && assocItem?.use === "mention"
+      ? [{ source: "assoc", date: String(assocItem.date || "").slice(0, 10), text: String(assocItem.source_window || "").slice(0, 600) }]
+      : []),
+    ...memories.slice(0, 5).map((text) => ({ source: "recall", text: String(text).slice(0, 600) }))
+  ];
+  return { harnessReceipt: proactive && customProvider?.runtime === "kimi-harness" ? harnessTurn?.receipt : null, silentWake, requestFailureIDs: ["kimi-harness", "kimi-acp"].includes(customProvider?.runtime) ? incrementalFailures.ids : failureTimeline.flatMap(failure => failure.ids), commandFeedbackIDs: commandFeedback.map(item => item.id), content, thinking, toolCalls, htmlContent: photoCard?.htmlContent || htmlBlock?.htmlContent || null, htmlTitle: photoCard?.htmlTitle || htmlBlock?.htmlTitle || null, memorySaved, memoryHighlights, speechText, optionItems, callDecision, callUserText, sentinelDecision, emotionUpdate, galleryCollection, diaryEntry, diaryAction, promiseAlarmDecision, calendarEvents, modelContent: safeModelContent, userModelContent, cacheSystem, cacheRequestStartedAt, cacheKeepaliveMessages, cacheContinuity, measuredInputTokens, compactionApplied, compactionDirectivePresent: false, _assoc: assocResult ? { scope: assocResult.scope, item: assocItem, userText: assocLatestText } : null };
 }
 
 async function checkCacheKeepalive() {
@@ -7008,6 +7015,7 @@ const server = createServer(async (req, res) => {
         htmlContent: generated.htmlContent,
         htmlTitle: generated.htmlTitle,
         createdAt: new Date().toISOString(),
+        ...(generated.memoryHighlights?.length ? { memoryHighlights: generated.memoryHighlights } : {}),
         ...(generated.optionItems?.length ? { attachments: [{ type: "options", items: generated.optionItems, asked_at: Date.now() / 1000 }] } : {})
       };
       const galleryMessages = galleryItems.map((item, index) => ({
