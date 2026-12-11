@@ -63,7 +63,7 @@ export function createOmbreMemory({ baseUrl, token, timeoutMs = 8000 } = {}) {
       return parseBuckets(text);
     },
     async write(content) {
-      await callTool("hold", { content: String(content).slice(0, 3500) });
+      await callTool("hold", { content: String(content) });
       return true;
     },
     async get(id) {
