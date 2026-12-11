@@ -22,6 +22,7 @@ import { createAcpAuth } from './acp/auth.js';
 import { createAcpRuntime } from './acp/runtime.js';
 import { createNocturneTools } from "./nocturne-tools.js";
 import { createOmbreMemory } from "./ombre-memory.js";
+import { assocEnabled, assocQuiet, assocRecallIntent, assocContextText, assocSelectForTurn, renderAssocContext, assocSettle, assocPrepareAfterTurn } from "./assoc-recall.js";
 import { harnessContextPolicy } from "./harness-context.js";
 import { harnessConfig } from "./harness-config.js";
 import { createHarnessProviderRegistry } from "./harness-providers.js";
@@ -3499,7 +3500,26 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
         .slice(-3).map(message => String(message.content || "").slice(0, 160)).join(" ")
     : "";
   const memoryRecallQuery = [primaryMemoryQuery, lastUserMemoryHint].filter(Boolean).join(" ").slice(0, 800);
-  const memories = callMode || thread.contextResetAt ? [] : await searchMemories(memoryRecallQuery);
+  // Callback DLC 联想召回与原来的字面检索并行：最多额外产出一条带原文出处的
+  // 旧事证据块；有自己的超时，任何失败都降级为普通聊天（fail-open）。
+  const assocLatestText = String(worldBookInput || input || "").trim();
+  const assocEligible = assocEnabled && !callMode && !proactive && !desktopCompanion &&
+    !thread.contextResetAt && Boolean(assocLatestText) && !assocQuiet(assocLatestText) && Boolean(incomingUserMessage?.id);
+  const memoriesPromise = callMode || thread.contextResetAt ? Promise.resolve([]) : searchMemories(memoryRecallQuery);
+  const assocPromise = assocEligible
+    ? assocSelectForTurn({
+      thread,
+      rows: [...activeHistory, { id: incomingUserMessage.id, role: "user", content: assocLatestText }],
+      userMessageId: incomingUserMessage.id,
+      latest: assocLatestText,
+      contextText: assocContextText(activeHistory),
+      recallIntent: vagueMemoryQuery || assocRecallIntent(assocLatestText)
+    })
+    : Promise.resolve(null);
+  const memories = await memoriesPromise;
+  const assocResult = await assocPromise;
+  const assocItem = assocResult && assocResult.item ? assocResult.item : null;
+  const assocBlock = assocItem ? renderAssocContext(assocItem, memories) : "";
   // The model should see the user's local clock, not an ISO/UTC timestamp
   // ending in `Z`. Keep the zone explicit so relative dates are unambiguous.
   const timestamp = new Intl.DateTimeFormat("zh-CN", {
@@ -3649,7 +3669,7 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
     try { capsuleDelivery = await lubdubInbox.prepare(thread.id); }
     catch { console.warn("[lubdub-inbox] notification fetch unavailable; will retry next turn"); }
   }
-  const systemContext = promptTemplate("system-context-04", [timestamp, timestamp, allowSpeech, speechStyleContext, sentinelStatus, pulseContext(bodySnapshot) + eventideContext, companionMessageTiming(thread, incomingUserMessage), retrieved ? `\n${retrieved}` : "", sentMailMemory ? `\n${sentMailMemory}` : "", emojiMoods.length ? `\n<available_emoji_moods>${emojiMoods.join("、")}</available_emoji_moods>` : ""]);
+  const systemContext = promptTemplate("system-context-04", [timestamp, timestamp, allowSpeech, speechStyleContext, sentinelStatus, pulseContext(bodySnapshot) + eventideContext, companionMessageTiming(thread, incomingUserMessage), (retrieved || assocBlock) ? `\n${[retrieved, assocBlock].filter(Boolean).join("\n")}` : "", sentMailMemory ? `\n${sentMailMemory}` : "", emojiMoods.length ? `\n<available_emoji_moods>${emojiMoods.join("、")}</available_emoji_moods>` : ""]);
   const activeSentinelActions = proactive
     ? (Array.isArray(sentinelActions) ? sentinelActions.filter(action => action !== "phone") : ["message", "screen"].filter((action) => ensureProactive(thread).actions?.[action] === true))
     : [];
@@ -3991,7 +4011,7 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
   });
   if (postcardContext) await postcards.ack(thread.id,postcardContext.ids).catch(()=>console.warn("[postcards] context acknowledgement deferred"));
   if (selectedDreamContext) dreamvault.commitContext(thread.id, selectedDreamContext.receipt);
-  return { harnessReceipt: proactive && customProvider?.runtime === "kimi-harness" ? harnessTurn?.receipt : null, silentWake, requestFailureIDs: ["kimi-harness", "kimi-acp"].includes(customProvider?.runtime) ? incrementalFailures.ids : failureTimeline.flatMap(failure => failure.ids), commandFeedbackIDs: commandFeedback.map(item => item.id), content, thinking, toolCalls, htmlContent: photoCard?.htmlContent || htmlBlock?.htmlContent || null, htmlTitle: photoCard?.htmlTitle || htmlBlock?.htmlTitle || null, memorySaved, speechText, optionItems, callDecision, callUserText, sentinelDecision, emotionUpdate, galleryCollection, diaryEntry, diaryAction, promiseAlarmDecision, calendarEvents, modelContent: safeModelContent, userModelContent, cacheSystem, cacheRequestStartedAt, cacheKeepaliveMessages, cacheContinuity, measuredInputTokens, compactionApplied, compactionDirectivePresent: false };
+  return { harnessReceipt: proactive && customProvider?.runtime === "kimi-harness" ? harnessTurn?.receipt : null, silentWake, requestFailureIDs: ["kimi-harness", "kimi-acp"].includes(customProvider?.runtime) ? incrementalFailures.ids : failureTimeline.flatMap(failure => failure.ids), commandFeedbackIDs: commandFeedback.map(item => item.id), content, thinking, toolCalls, htmlContent: photoCard?.htmlContent || htmlBlock?.htmlContent || null, htmlTitle: photoCard?.htmlTitle || htmlBlock?.htmlTitle || null, memorySaved, speechText, optionItems, callDecision, callUserText, sentinelDecision, emotionUpdate, galleryCollection, diaryEntry, diaryAction, promiseAlarmDecision, calendarEvents, modelContent: safeModelContent, userModelContent, cacheSystem, cacheRequestStartedAt, cacheKeepaliveMessages, cacheContinuity, measuredInputTokens, compactionApplied, compactionDirectivePresent: false, _assoc: assocResult ? { scope: assocResult.scope, item: assocItem, userText: assocLatestText } : null };
 }
 
 async function checkCacheKeepalive() {
@@ -6995,6 +7015,14 @@ const server = createServer(async (req, res) => {
       if (storedDuringSleep) storedUserMessage.sleepReplyMessageID = assistantMessage.id;
       if (!storedDuringSleep) threads[id].messages.push(storedUserMessage);
       threads[id].messages.push(assistantMessage, ...galleryMessages);
+      // 联想召回结算与下一轮预备：后台执行，不阻塞回复交付。
+      if (generated._assoc) {
+        const assocRows = threads[id].messages.filter((message) => message.role === "user" || message.role === "assistant").slice(-16);
+        if (generated._assoc.item) {
+          assocSettle({ scope: generated._assoc.scope, item: generated._assoc.item, assistantMessageId: assistantMessage.id, userText: generated._assoc.userText || messageText, response: visibleContent }).catch((error) => console.warn(`assoc settle skipped: ${error.message}`));
+        }
+        assocPrepareAfterTurn({ thread: threads[id], rows: assocRows, userMessageId: storedUserMessage.id, assistantMessageId: assistantMessage.id, contextText: assocContextText(assocRows) }).catch((error) => console.warn(`assoc prepare skipped: ${error.message}`));
+      }
       if (sleepReplyIDs.length) acknowledgeSleepInbox(threads[id], sleepReplyIDs);
       capturePromiseAlarm(id, messageText, visibleContent, generated.promiseAlarmDecision);
       // Keep the model's diary decision inside the same durable record as its
