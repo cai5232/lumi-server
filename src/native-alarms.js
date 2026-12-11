@@ -126,12 +126,15 @@ export function openNativeAlarms(file, now = Date.now) {
       return transaction(state => {
         const deviceID = normalizeID(input.deviceID);
         if (!["authorized", "denied", "notDetermined", "unsupported"].includes(input.authorization)) deny("设备状态无效。");
-        if (state.device && state.device.id !== deviceID) deny("闹钟已绑定另一台 iPhone。", 409);
+        // A bound device with a live push token stays locked to its iPhone.
+        // Once the token is gone (cleared after BadDeviceToken, or never set),
+        // the old binding is dead — let the current iPhone take over.
+        if (state.device && state.device.id !== deviceID && state.device.pushToken) deny("闹钟已绑定另一台 iPhone。", 409);
         try { new Intl.DateTimeFormat("en", { timeZone: input.timeZone }).format(0); }
         catch { deny("设备时区无效。"); }
         if (typeof input.timeZone !== "string" || !input.timeZone) deny("缺少设备时区。");
-        const device = state.device ||= { id: deviceID, allowAI: false, allowAutonomous: false };
-        Object.assign(device, { authorization: input.authorization, timeZone: input.timeZone, lastSeenAt: new Date(now()).toISOString() });
+        const device = state.device ||= { allowAI: false, allowAutonomous: false };
+        Object.assign(device, { id: deviceID, authorization: input.authorization, timeZone: input.timeZone, lastSeenAt: new Date(now()).toISOString() });
         if (input.pushToken && /^[a-f0-9]{64,256}$/i.test(input.pushToken) && ["sandbox", "production"].includes(input.pushEnvironment)) {
           device.pushToken = input.pushToken;
           device.pushEnvironment = input.pushEnvironment;
