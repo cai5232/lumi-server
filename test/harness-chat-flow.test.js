@@ -372,9 +372,11 @@ const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
     const requestID='disconnect-test-12345';
     const beforeDisconnect=(await calls()).length;
     const controller=new AbortController();
-    const interrupted=fetch(base+'/v1/chats/default/messages',{method:'POST',headers:{...headers,'idempotency-key':requestID},signal:controller.signal,body:JSON.stringify({content:'SDK_SWITCH_WHILE_BUSY',stream:true})}).then(async r=>{await r.text();},()=>{}).catch(()=>{});
+    let earlyResponse;
+    const interrupted=fetch(base+'/v1/chats/default/messages',{method:'POST',headers:{...headers,'idempotency-key':requestID},signal:controller.signal,body:JSON.stringify({content:'SDK_SWITCH_WHILE_BUSY',stream:true})}).then(async r=>{earlyResponse=r;await r.text();},()=>{}).catch(()=>{});
     for(let i=0;i<200&&(await calls()).length===beforeDisconnect;i++)await new Promise(r=>setTimeout(r,10));
     assert.equal((await calls()).length,beforeDisconnect+1);
+    assert.match(earlyResponse?.headers.get('content-type')||'',/text\/event-stream/,'stream must open before the model finishes thinking');
     controller.abort();await interrupted;
     let recovered;
     for(let i=0;i<300;i++){

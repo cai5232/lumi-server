@@ -52,3 +52,41 @@ test("completed long replies are delivered without a simulated typing timer", as
   assert.equal(events.map(e=>e.content).join(''), text, 'the full safe reply is available immediately, not drip-fed over seconds');
   await delivery;
 });
+
+test('early SSE heartbeat survives an idle-closing proxy while the model is silent', async () => {
+  const { createServer, request } = await import('node:http');
+  const { beginChatTextStream } = await import('../src/chat-text-stream.js');
+  const server = createServer(async (_req, res) => {
+    beginChatTextStream(res, {heartbeatMs:15});
+    await new Promise(r=>setTimeout(r,180));
+    await startChatTextStream(res,'终于完成');
+    finishChatTextStream(res,{assistantMessage:{content:'终于完成'}});
+  });
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  try {
+    const text=await new Promise((resolve,reject)=>{
+      const req=request({hostname:'127.0.0.1',port:server.address().port},res=>{
+        let body='';res.setEncoding('utf8');
+        res.setTimeout(70,()=>res.destroy(Error('idle connection closed')));
+        res.on('data',c=>body+=c);res.on('end',()=>resolve(body));res.on('error',reject);
+      });
+      req.setTimeout(70,()=>req.destroy(Error('no initial response')));req.on('error',reject);req.end();
+    });
+    assert.ok((text.match(/: heartbeat/g)||[]).length>=3);
+    assert.equal((text.match(/: connected/g)||[]).length,1,'safe text must not reopen headers');
+    assert.equal((text.match(/"type":"text"/g)||[]).length,1);
+    assert.ok(text.includes('"type":"complete"'));
+  } finally { server.closeAllConnections();await new Promise(r=>server.close(r)); }
+});
+
+test('heartbeat stops on socket close and upstream failures remain explicit SSE errors',async()=>{
+  const { EventEmitter }=await import('node:events');
+  const { beginChatTextStream, failChatTextStream }=await import('../src/chat-text-stream.js');
+  const res=Object.assign(new EventEmitter(),fakeResponse());
+  beginChatTextStream(res,{heartbeatMs:10});await new Promise(r=>setTimeout(r,35));
+  res.emit('close');const count=res.chunks.length;await new Promise(r=>setTimeout(r,35));
+  assert.equal(res.chunks.length,count,'closed mobile connections must not retain heartbeat writers');
+  const failed=fakeResponse();beginChatTextStream(failed);
+  failChatTextStream(failed,Object.assign(Error('upstream unavailable'),{statusCode:503}));
+  assert.ok(failed.chunks.some(c=>c.includes('HTTP 503')));assert.equal(failed.ended,true);
+});

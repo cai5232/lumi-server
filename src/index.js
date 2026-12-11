@@ -51,7 +51,7 @@ import { modelTemperature, relayEndpoint, requestRelay } from "./relay-transport
 import { configuredZenMuxRoute } from "./zenmux-route.js";
 import { responseThinking } from "./response-thinking.js";
 import { activeWakeScenes, completeWakeScenes, dueWakeScenes, extractWakeSceneActions, wakeSceneContext } from "./wake-scenes.js";
-import { failChatTextStream, finishChatTextStream, sendChatTextResponse, startChatTextStream } from "./chat-text-stream.js";
+import { beginChatTextStream, chatTextStreamHasText, failChatTextStream, finishChatTextStream, sendChatTextResponse, startChatTextStream } from "./chat-text-stream.js";
 import { openCompressionSettings, validCompressionRatio } from "./context-compression-settings.js";
 import { contextSummaryMessages, distillContextBatch } from "./context-summary.js";
 import { assertChatContextBudget, fitChatHistory, requestInputTokens } from "./context-budget.js";
@@ -4309,6 +4309,10 @@ function send(res, status, body) {
   // escape the HTTP catch handler and terminate the Node process.
   if (res.destroyed || res.writableEnded) return;
   if (res.headersSent) {
+    if (String(res.getHeader("content-type") || "").includes("text/event-stream")) {
+      if (status >= 400 || body?.error) return failChatTextStream(res, Object.assign(new Error(String(body?.error || "请求失败")), {statusCode:status}));
+      return finishChatTextStream(res, body);
+    }
     res.end();
     return;
   }
@@ -6607,10 +6611,14 @@ const server = createServer(async (req, res) => {
       // conversation lock, including when that original result is an error.
       if (previous && previous.expiresAt > Date.now()) {
         if (previous.fingerprint !== fingerprint) return send(res, 409, { error: "idempotency_key_reused" });
+        if (messageInput?.stream === true) beginChatTextStream(res);
         const replay = await previous.result;
         return messageInput?.stream === true ? sendChatTextResponse(res, replay) : send(res, 200, replay);
       }
     }
+    // Establish SSE before waiting for locks, tools or model reasoning. The
+    // heartbeat is transport-only and never enters prompts or chat history.
+    if (messageInput?.stream === true) beginChatTextStream(res);
     // Let an already running probe finish before reading history. Reserve the
     // chat before any asynchronous work so a new probe cannot overtake it.
     if (isChatPost) {
@@ -6891,7 +6899,7 @@ const server = createServer(async (req, res) => {
         }
       }
       generated = await generateReply({ onVisibleText: input.stream === true ? async text => {
-        if (!res.headersSent && !res.destroyed) await startChatTextStream(res, text);
+        if (!chatTextStreamHasText(res) && !res.destroyed) await startChatTextStream(res, text);
       } : null, incomingUserMessage: storedUserMessage, nativeAlarmMessageID: requestId ? id + ":" + requestId : storedUserMessage.id, wakeSceneTriggers: !storedDuringSleep && !wasOptionPick ? [] : null, input: `${storedDuringSleep ? "" : modelMessageContent + widgetContextSuffix}${wasOptionPick ? " " + "[用户点选了你给的选项]" : ""}${calendarInjection}${selectedGalleryMemory}`, worldBookInput: modelMessageContent, images: storedDuringSleep ? [] : images, emojiCatalog: input.emojiCatalog, allowSpeech: Boolean(input.tts?.apiKey && input.tts?.enabled), speechProvider: input.tts?.provider, speechModel: input.tts?.model, systemPrompt: input.systemPrompt, thread: threads[id], provider: selectedProvider, model: selectedModel, customProvider });
       await markCalendarChangesSeen(calendarContext.change_ids).catch(error => console.warn(`calendar change acknowledgement skipped: ${error.message}`));
       const galleryItems = images.length ? await saveGalleryImages(id, images, { automatic: true, decisions: [generated.galleryCollection] }).catch((error) => { console.warn(`gallery save skipped: ${error.message}`); return []; }) : [];
@@ -6929,7 +6937,7 @@ const server = createServer(async (req, res) => {
       const dial = extractDialMarker(generated.content);
       const visibleContent = dial.content;
       // Deliver validated text immediately when this path has not streamed it yet.
-      if (input.stream === true && !res.headersSent && !res.destroyed) await startChatTextStream(res, visibleContent);
+      if (input.stream === true && !chatTextStreamHasText(res) && !res.destroyed) await startChatTextStream(res, visibleContent);
       const contentType = generated.htmlContent ? (visibleContent ? "mixed" : "html") : "text";
       let speech = null;
       let speechError = null;
@@ -7021,7 +7029,7 @@ const server = createServer(async (req, res) => {
         const entry = recentMessageRequests.get(key);
         if (entry?.result === result) entry.expiresAt = Date.now() + (requestId ? 5 * 60_000 : legacyRetryWindowMs);
         if (input.stream === true) {
-          if (!res.headersSent) await startChatTextStream(res, response?.assistantMessage?.contentType === "html" ? "" : String(response?.assistantMessage?.content || ""));
+          if (!chatTextStreamHasText(res)) await startChatTextStream(res, response?.assistantMessage?.contentType === "html" ? "" : String(response?.assistantMessage?.content || ""));
           finishChatTextStream(res, response);
           return;
         }
