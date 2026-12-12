@@ -37,7 +37,7 @@ export function createMemoryDashboard({baseURL,authorized,secret,onMutation=()=>
   const path=url.pathname.slice(MEMORY_DASHBOARD_PATH.length)||'/';
   let decoded;try{decoded=decodeURIComponent(path);}catch{return reply(400,'invalid_path');}
   if(decoded.includes('\\')||decoded.includes('\0')||decoded.split('/').includes('..')||!/^\/(?:$|dashboard\/?$|(?:api|auth|static|onboarding)(?:\/|$))/.test(decoded))return reply(404,'not_found');
-  const upstream=new URL(base.href);upstream.pathname=path==='/'?'/dashboard':path;upstream.search=url.search;
+  const upstream=new URL(base.href);upstream.pathname=path;upstream.search=url.search;
   const headers={};
   for(const name of ['content-type','accept','range','if-range'])if(req.headers[name])headers[name]=req.headers[name];
   const sessionCookies=cookies(req.headers.cookie).filter(x=>/^ombre_[a-z0-9_]+=/.test(x));

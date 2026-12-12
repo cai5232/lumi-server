@@ -8,7 +8,8 @@ test('native dashboard stays behind app auth, preserves native login and updates
  let now=1000,invalidations=0;const calls=[];
  const proxy=createMemoryDashboard({baseURL:'http://memory.internal:8000',secret:()=> 'fixture-app-key',authorized:req=>req.headers.authorization==='Bearer fixture-app-key',now:()=>now,onMutation:()=>invalidations++,fetchImpl:async(url,options)=>{
   calls.push({url:String(url),...options});
-  if(url.pathname==='/dashboard')return new Response('<html><head><link href="/static/icon.svg"></head><body><script>const BASE = location.origin;fetch(\'/auth/status\');</script></body></html>',{headers:{'content-type':'text/html'}});
+  if(url.pathname==='/dashboard')return new Response(null,{status:301,headers:{location:'/'}});
+  if(url.pathname==='/')return new Response('<html><head><link href="/static/icon.svg"></head><body><script>const BASE = location.origin;fetch(\'/auth/status\');</script></body></html>',{headers:{'content-type':'text/html'}});
   if(url.pathname==='/auth/login')return new Response('{"ok":true}',{headers:{'content-type':'application/json','set-cookie':'ombre_session=native-fixture; Path=/; HttpOnly; SameSite=Lax'}});
   if(url.pathname==='/auth/status')return Response.json({authenticated:options.headers.cookie==='ombre_session=native-fixture',setup_needed:false});
   return Response.json({ok:true});
@@ -19,9 +20,11 @@ test('native dashboard stays behind app auth, preserves native login and updates
  assert.equal((await fetch(base+prefix+'/')).status,401);assert.equal(calls.length,0);
  const initial=await fetch(base+prefix+'/',{headers:{authorization:'Bearer fixture-app-key'}});const html=await initial.text();
  assert.equal(initial.status,200);assert.ok(!html.includes('fixture-app-key'));
+ assert.equal(calls[0].url,'http://memory.internal:8000/');
  assert.ok(html.includes('location.origin + "'+prefix+'"'));assert.ok(html.includes('href="'+prefix+'/static/icon.svg"'));
  const cookie=initial.headers.getSetCookie().find(x=>x.startsWith('lumi_memory_access=')).split(';')[0];
  assert.match(initial.headers.get('set-cookie'),/HttpOnly; Secure; SameSite=Strict/);
+ const alias=await fetch(base+prefix+'/dashboard',{headers:{cookie},redirect:'manual'});assert.equal(alias.status,301);assert.equal(alias.headers.get('location'),prefix+'/');
  const before=await fetch(base+prefix+'/auth/status',{headers:{cookie}});assert.equal((await before.json()).authenticated,false,'app auth never bypasses native dashboard login');
  assert.equal(calls.at(-1).headers.authorization,undefined);assert.equal(calls.at(-1).headers.cookie,undefined);
  const deniedCount=calls.length;
