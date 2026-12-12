@@ -10,6 +10,7 @@ import {createPostcards,postcardTools} from './postcards.js';
 import {createMemeRadar,memeRadarTools} from './meme-radar.js';
 import { createDreamvault, dreamvaultTools, createDreamvaultRoutes } from './dreamvault.js';
 import { visibleResponse } from './visible-response.js';
+import { buildTagActionInstruction, parseTagActions, tagActionWhitelist } from './action-tags.js';
 import { prepareCleanCompaction, cleanSummaryMessages, failureContextResetAt, createManualCompactionJobs } from './manual-context-compaction.js';
 import { createChatHistoryReader, publicChatMessage, extractThinkingText } from './chat-history-reader.js';
 import { createNotificationIdentity } from './notification-identity.js';
@@ -2328,7 +2329,7 @@ async function searchAndSaveSurf(topic, threadID, context, { provider, model, cu
 
 const loadFriendCircleTools = createFriendCircleTools(process.env.LUMI_FRIEND_CIRCLE_HOST_DIR);
 
-async function callModel({ messages, harnessContext = null, maxOutputTokens, useMaximumModelOutput = false, cacheCurrentUser = true, onUsage, provider = "custom", model: requestedModel = "", mailThreadId = "", autonomous = false, customProvider = null, mcpThreadId = "", mcpRound = 0, disableThinkingRetry = false, emptyResponseRetried = false, proactive = false, toolTrace = [], circleAccess = null, nativeAlarmTurn = null, signal, returnMetadata = false, stream = true, knownInputTokens = null, singleAttempt = false, disableBusinessTools = false, harnessEffort, taskPersona, fitReplyHistory = false, onHistoryFitted }) {
+async function callModel({ messages, harnessContext = null, maxOutputTokens, useMaximumModelOutput = false, cacheCurrentUser = true, onUsage, provider = "custom", model: requestedModel = "", mailThreadId = "", autonomous = false, customProvider = null, mcpThreadId = "", mcpRound = 0, disableThinkingRetry = false, emptyResponseRetried = false, proactive = false, toolTrace = [], circleAccess = null, nativeAlarmTurn = null, signal, returnMetadata = false, stream = true, knownInputTokens = null, singleAttempt = false, disableBusinessTools = false, harnessEffort, taskPersona, fitReplyHistory = false, onHistoryFitted, tagActionOut = null }) {
   if (serverZenMuxRoute && !["kimi-harness", "kimi-acp"].includes(customProvider?.runtime) && !(process.env.LUMI_ALLOW_CUSTOM_API_ROUTES === "true" && customProvider)) ({ provider, model: requestedModel, customProvider } = serverZenMuxRoute);
   if (provider !== "custom" || !customProvider) throw new Error("frontend_custom_model_route_required");
   let selected = customProvider;
@@ -2530,6 +2531,30 @@ async function callModel({ messages, harnessContext = null, maxOutputTokens, use
         mcpTools.push({ type: "function", function: { name: tool.name, description: tool.description, parameters: tool.inputSchema } });
       }
     }
+  }
+  // Tag actions: fire-and-forget tools (mail send, app lock) the model triggers
+  // by writing <lumi_action> tags in its reply instead of native tool calls,
+  // saving a paid tool-result round trip. They stay in mcpToolMap so
+  // generateReply can execute them, but the model no longer sees them as tools.
+  const tagActionNames = new Set(mcpThreadId && !singleAttempt && !disableBusinessTools ? tagActionWhitelist() : []);
+  const tagActionDocs = [];
+  if (tagActionNames.size) {
+    for (let index = mcpTools.length - 1; index >= 0; index--) {
+      const toolName = mcpTools[index]?.function?.name;
+      if (!tagActionNames.has(toolName) || !mcpToolMap.get(toolName)?.execute) continue;
+      tagActionDocs.unshift({ name: toolName, description: mcpTools[index].function.description, schema: mcpTools[index].function.parameters });
+      mcpTools.splice(index, 1);
+    }
+  }
+  if (tagActionDocs.length) {
+    const instruction = { role: "system", content: buildTagActionInstruction(tagActionDocs) };
+    let systemEnd = 0;
+    while (systemEnd < preparedMessages.length && preparedMessages[systemEnd].role === "system") systemEnd++;
+    preparedMessages.splice(systemEnd, 0, instruction);
+    let rawSystemEnd = 0;
+    while (rawSystemEnd < messages.length && messages[rawSystemEnd].role === "system") rawSystemEnd++;
+    messages = [...messages.slice(0, rawSystemEnd), instruction, ...messages.slice(rawSystemEnd)];
+    if (tagActionOut) tagActionOut.executors = new Map(tagActionDocs.map(doc => [doc.name, mcpToolMap.get(doc.name).execute]));
   }
   const anthropicLocalTools = nativeAnthropic && mcpRound < 4
     ? mcpTools.filter(({ function: tool }) => nativeKimiCache || customProvider?.apiFormat === "anthropic" || mcpToolMap.get(tool.name)?.server?.id === ENGAWA_SERVER_ID || mcpToolMap.get(tool.name)?.engawaPhoto || mcpToolMap.get(tool.name)?.chibi || mcpToolMap.get(tool.name)?.hereabouts || mcpToolMap.get(tool.name)?.eventide || mcpToolMap.get(tool.name)?.postcards || mcpToolMap.get(tool.name)?.memeRadar || mcpToolMap.get(tool.name)?.dreamvault || mcpToolMap.get(tool.name)?.icloudCalendar || mcpToolMap.get(tool.name)?.tool?.name === "surf_web_and_save" || mcpToolMap.get(tool.name)?.appControlTool || mcpToolMap.get(tool.name)?.lubdubTool || mcpToolMap.get(tool.name)?.friendCircleTool || mcpToolMap.get(tool.name)?.nativeAlarmTool)
@@ -3842,6 +3867,7 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
   const cacheRequestStartedAt = Date.now();
   let measuredInputTokens = 0;
   const performedToolCalls = [];
+  const tagActionState = {};
   if (desktopCompanion) {
     cacheRequestMessages.push({
       role: "user",
@@ -3865,7 +3891,7 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
   let raw;
   try { raw = await callModel({
     harnessContext: harnessTurn,
-    toolTrace: performedToolCalls, circleAccess,
+    toolTrace: performedToolCalls, circleAccess, tagActionOut: tagActionState,
     nativeAlarmTurn: alarmDevice ? (nativeAlarmMessageID || randomUUID()) : null, signal, knownInputTokens: previousChatInputTokens(thread),
     fitReplyHistory: !proactive && !callMode && !desktopCompanion,
     onHistoryFitted: () => { replyHistoryFitted = true; },
@@ -3916,6 +3942,29 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
   if (!proactive && !callMode && !desktopCompanion && thread) thread.liveAttentionEvents = liveAttentionUpdate.events;
   cleanedRaw = liveAttentionUpdate.cleanText;
   cleanedRaw = cleanedRaw.replace(/<recorded_tool_results\b[^>]*>[\s\S]*?(?:<\/recorded_tool_results>|$)/gi, "").trim();
+  // Tag actions: execute fire-and-forget <lumi_action> tags the model wrote in
+  // its reply, record the outcome alongside the other tool calls (the model
+  // reads it back next turn via recorded_tool_results), and strip the markup.
+  const parsedTagActions = parseTagActions(cleanedRaw, tagActionState.executors ? [...tagActionState.executors.keys()] : []);
+  if (parsedTagActions.actions.length) {
+    cleanedRaw = parsedTagActions.cleanText;
+    await Promise.all(parsedTagActions.actions.map(async action => {
+      const execute = tagActionState.executors.get(action.name);
+      const record = { time: new Date().toISOString(), name: action.name, arguments: JSON.stringify(action.args).slice(0, 4000) };
+      try {
+        const result = await execute(action.args);
+        record.result = JSON.stringify(result).slice(0, 30000);
+        record.succeeded = !result?.isError;
+      } catch (error) {
+        record.result = String(error?.message || error).slice(0, 1000);
+        record.succeeded = false;
+      }
+      performedToolCalls.push(record);
+      if (toolCalls.length < 32) toolCalls.push(record);
+    }));
+  } else {
+    cleanedRaw = parsedTagActions.cleanText;
+  }
   // Tool protocol is always private. This also covers models that stop after
   // emitting a call instead of returning a user-facing message.
   cleanedRaw = cleanedRaw.replace(/<food_tool\b[^>]*>[\s\S]*?(?:<\/food_tool>|$)/gi, "").replace(/<food_tool_result\b[^>]*>[\s\S]*?(?:<\/food_tool_result>|$)/gi, "").trim();

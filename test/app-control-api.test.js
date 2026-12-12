@@ -14,8 +14,9 @@ test('app restrictions require authentication and model tool changes enrolled ap
     res.writeHead(200, { 'content-type': 'application/json' });
     if (!req.url.endsWith('/chat/completions')) return res.end('{}');
     const payload = JSON.parse(raw); seen.push(payload);
-    const hasResult = payload.messages.some(m => m.role === 'tool');
-    const message = hasResult ? { content: '已经限制' } : { content: null, tool_calls: [{ id: 'call1', type: 'function', function: { name: 'lumi_lock_app', arguments: JSON.stringify({action:'block', app:'抖音', minutes:10}) } }] };
+    // Lock/schedule actions travel as fire-and-forget <lumi_action> tags now;
+    // the model writes the tag inline and the server executes it directly.
+    const message = { content: '好，已经帮你限制啦。\n<lumi_action name="lumi_lock_app">{"app":"抖音","minutes":10}</lumi_action>' };
     res.end(JSON.stringify({ choices: [{ message }] }));
   });
   await new Promise(resolve => provider.listen(0, '127.0.0.1', resolve));
@@ -43,7 +44,13 @@ test('app restrictions require authentication and model tool changes enrolled ap
     assert.equal((await fetch(base + '/v1/app-control', {method:'DELETE',headers:{authorization:'Bearer shortcut-test'}})).status, 401);
     assert.equal((await request('/v1/app-control', 'PUT', {apps:['抖音'],autonomous:false})).status, 200);
     const first = await chat('帮我限制抖音十分钟'); assert.equal(first.status, 200, await first.clone().text());
-    assert.ok(seen[0].tools.some(t => t.function.name === 'lumi_lock_app'));
+    const firstReply = await first.json();
+    assert.ok(!seen[0].tools?.some(t => t.function.name === 'lumi_lock_app'), 'tag actions leave the native tool list');
+    const systemText = seen[0].messages.filter(m => m.role === 'system').map(m => m.content).join('\n');
+    assert.match(systemText, /快捷动作标签/);
+    assert.match(systemText, /lumi_lock_app/);
+    assert.ok(!String(firstReply.assistantMessage.content).includes('lumi_action'), 'reply text is stripped of tag markup');
+    assert.ok(firstReply.assistantMessage.toolCalls.some(t => t.name === 'lumi_lock_app' && t.succeeded), 'tag execution is recorded with the reply');
     const check = await fetch(base + '/v1/sentinel/app-control?app='+encodeURIComponent('抖音'), {headers:{authorization:'Bearer shortcut-test'}});
     assert.equal(check.headers.get('cache-control'), 'no-store');
     assert.deepEqual(await check.json(), {blocked:true});
