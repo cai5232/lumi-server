@@ -22,6 +22,7 @@ import { createAcpAuth } from './acp/auth.js';
 import { createAcpRuntime } from './acp/runtime.js';
 import { createNocturneTools } from "./nocturne-tools.js";
 import { createOmbreMemory } from "./ombre-memory.js";
+import { createMemoryDashboard } from "./memory-dashboard.js";
 import { assocEnabled, assocQuiet, assocRecallIntent, assocContextText, assocSelectForTurn, renderAssocContext, assocSettle, assocPrepareAfterTurn } from "./assoc-recall.js";
 import { harnessContextPolicy } from "./harness-context.js";
 import { harnessConfig } from "./harness-config.js";
@@ -251,6 +252,7 @@ const memoryAPI = (process.env.LUMI_MEMORY_API_URL || "http://ombre-brain:8000")
 const ombreMemory = createOmbreMemory({ baseUrl: memoryAPI, token: process.env.LUMI_MEMORY_API_KEY || "" });
 const memoryCacheTTL = Number(process.env.LUMI_MEMORY_CACHE_TTL_MS || 300000);
 const memorySearchCache = new Map();
+const memoryDashboardRoute = createMemoryDashboard({baseURL:memoryAPI,authorized:pushRequestAuthorized,secret:()=>process.env.LUMI_PUSH_API_TOKEN,onMutation:()=>memorySearchCache.clear()});
 const promptCacheEnabled = process.env.LUMI_PROMPT_CACHE_ENABLED !== "false";
 const cacheTTL = process.env.LUMI_PROMPT_CACHE_TTL || "1h";
 const ttsTimeoutMs = Math.max(30_000, Number(process.env.LUMI_TTS_TIMEOUT_MS || 90_000));
@@ -4848,6 +4850,7 @@ const server = createServer(async (req, res) => {
   let callReservationID;
   try {
     const url = new URL(req.url, `http://${req.headers.host}`);
+    if (await memoryDashboardRoute(req, res, url)) return;
     if (await messageBlockRoute(req, res, url)) return;
     if (url.pathname === '/v1/push/identity' && req.method === 'PUT') {
       if (!pushRequestAuthorized(req)) return send(res, 401, { error: 'unauthorized' });

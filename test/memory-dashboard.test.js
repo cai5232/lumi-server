@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import vm from 'node:vm';
+import {createMemoryDashboard,MEMORY_DASHBOARD_PATH as prefix} from '../src/memory-dashboard.js';
+
+test('native dashboard stays behind app auth, preserves native login and updates, and isolates cookies',async t=>{
+ let now=1000,invalidations=0;const calls=[];
+ const proxy=createMemoryDashboard({baseURL:'http://memory.internal:8000',secret:()=> 'fixture-app-key',authorized:req=>req.headers.authorization==='Bearer fixture-app-key',now:()=>now,onMutation:()=>invalidations++,fetchImpl:async(url,options)=>{
+  calls.push({url:String(url),...options});
+  if(url.pathname==='/dashboard')return new Response('<html><head><link href="/static/icon.svg"></head><body><script>const BASE = location.origin;fetch(\'/auth/status\');</script></body></html>',{headers:{'content-type':'text/html'}});
+  if(url.pathname==='/auth/login')return new Response('{"ok":true}',{headers:{'content-type':'application/json','set-cookie':'ombre_session=native-fixture; Path=/; HttpOnly; SameSite=Lax'}});
+  if(url.pathname==='/auth/status')return Response.json({authenticated:options.headers.cookie==='ombre_session=native-fixture',setup_needed:false});
+  return Response.json({ok:true});
+ }});
+ const server=createServer(async(req,res)=>{if(!await proxy(req,res,new URL(req.url,'http://'+req.headers.host))){res.writeHead(404);res.end();}});
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>new Promise(r=>server.close(r)));
+ const base='http://127.0.0.1:'+server.address().port;
+ assert.equal((await fetch(base+prefix+'/')).status,401);assert.equal(calls.length,0);
+ const initial=await fetch(base+prefix+'/',{headers:{authorization:'Bearer fixture-app-key'}});const html=await initial.text();
+ assert.equal(initial.status,200);assert.ok(!html.includes('fixture-app-key'));
+ assert.ok(html.includes('location.origin + "'+prefix+'"'));assert.ok(html.includes('href="'+prefix+'/static/icon.svg"'));
+ const cookie=initial.headers.getSetCookie().find(x=>x.startsWith('lumi_memory_access=')).split(';')[0];
+ assert.match(initial.headers.get('set-cookie'),/HttpOnly; Secure; SameSite=Strict/);
+ const before=await fetch(base+prefix+'/auth/status',{headers:{cookie}});assert.equal((await before.json()).authenticated,false,'app auth never bypasses native dashboard login');
+ assert.equal(calls.at(-1).headers.authorization,undefined);assert.equal(calls.at(-1).headers.cookie,undefined);
+ const deniedCount=calls.length;
+ assert.equal((await fetch(base+prefix+'/api/bucket/one/edit',{method:'POST',headers:{cookie,origin:'https://evil.invalid'},body:'{}'})).status,403);assert.equal(calls.length,deniedCount);
+ const login=await fetch(base+prefix+'/auth/login',{method:'POST',headers:{cookie,origin:base,'content-type':'application/json'},body:'{"password":"synthetic-only"}'});
+ assert.equal(login.status,200);const nativeCookie=login.headers.getSetCookie()[0];assert.match(nativeCookie,/Path=\/v1\/memory-dashboard\//);assert.match(nativeCookie,/HttpOnly; Secure; SameSite=Strict/);
+ const both=cookie+'; ombre_session=native-fixture; unrelated-secret=do-not-forward';
+ const status=await fetch(base+prefix+'/auth/status',{headers:{cookie:both}});assert.equal((await status.json()).authenticated,true);
+ assert.equal(calls.at(-1).headers.cookie,'ombre_session=native-fixture');
+ const body=JSON.stringify({content:'原话\n\n粉色猫猫🐈，保持标点。'});
+ const updated=await fetch(base+prefix+'/api/bucket/one/edit',{method:'POST',headers:{cookie:both,origin:base,'content-type':'application/json'},body});assert.equal(updated.status,200);
+ assert.equal(calls.at(-1).body.toString(),body);assert.equal(invalidations,1);
+ assert.equal((await fetch(base+prefix+'/mcp',{headers:{cookie}})).status,404);
+ now+=1800001;assert.equal((await fetch(base+prefix+'/auth/status',{headers:{cookie}})).status,401);
+ const script=html.match(/<script>([\s\S]*?)<\/script>/)[1],mapped=[];
+ function XHR(){}XHR.prototype.open=function(...args){mapped.push(args[1]);};
+ const context={URL,Request,location:{href:base+prefix+'/',origin:base},window:{fetch:(url)=>mapped.push(url)},XMLHttpRequest:XHR};
+ vm.runInNewContext(script,context);context.window.fetch('/auth/status');context.window.fetch('/api/buckets');context.window.fetch('https://external.invalid/icon');
+ assert.deepEqual(mapped,[base+prefix+'/auth/status',base+prefix+'/api/buckets','https://external.invalid/icon']);
+});
