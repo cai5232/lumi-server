@@ -45,6 +45,7 @@ import { createFriendCircleProxy, isFriendCirclePath } from "./friend-circle-pro
 import { createFriendCircleTools, friendCircleAccess } from "./friend-circle-tools.js";
 import { createKeepsakeStore, keepsakeContext, KEEPSAKE_INSTRUCTIONS, runKeepsakeMarks } from "./keepsakes.js";
 import { DEFAULT_CHAT_PERSONA, CHAT_FEATURE_PROMPT, CHAT_PROMPT_SEPARATOR } from "./chat-system-prompt.js";
+import { createAskToUnlock } from "./ask-to-unlock.js";
 import { createAppControlStore } from "./app-control.js";
 import { readNote, readNoteImage } from "./xiaohongshu.js";
 import { sleepMessageDecision, sleepInbox, sleepInboxContext, dreamRecords, acknowledgeSleepInbox, validateSoloSettings } from "./sleep-inbox.js";
@@ -148,6 +149,20 @@ const zenMuxKeyPath = join(dataDir, "zenmux-key.json");
 let zenMuxSettingsWrite = Promise.resolve();
 const requestFailures = new RequestFailureStore(join(dataDir, "request-failures.json"));
 const appControl = createAppControlStore(dataDir);
+const nativeAppLock = createAskToUnlock(dataDir, { push: async locks => {
+  if (!apnsConfigured()) return;
+  const devices = pushTokens.filter(device => device.threadId === "default");
+  await Promise.allSettled(devices.map(device => sendAPNs(device, locks[0]?.note || "应用锁状态已更新", { kind: "app_lock", locks })));
+} });
+setInterval(() => nativeAppLock.tick().catch(() => console.warn("[app-lock] maintenance_failed")), 30000).unref();
+async function setAppControl(args, options = {}) {
+  const current = await nativeAppLock.get();
+  if (current.apps.some(a => a.name === args.app || a.ids.includes(args.app))) {
+    if (options.autonomous && !(await appControl.get()).autonomous) throw Error("autonomous_control_disabled");
+    return nativeAppLock.command({ action: args.blocked ? "lock" : "unlock", app: args.app, minutes: args.minutes });
+  }
+  return appControl.set(args, options);
+}
 const nativeAlarms = openNativeAlarms(join(dataDir, "native-alarms.json"));
 const nativeAlarmMcp = createNativeAlarmMcp(nativeAlarms, notifyNativeAlarmDevice);
 async function nativeAlarmDeviceForModel() {
@@ -2540,12 +2555,14 @@ async function callModel({ messages, harnessContext = null, maxOutputTokens, use
     }
   }
   const appControlSettings = mcpThreadId ? await appControl.get() : { apps: [], autonomous: false };
+  if (mcpThreadId) appControlSettings.apps = [...new Set([...appControlSettings.apps, ...(await nativeAppLock.get()).apps.map(a => a.name)])];
   if (mcpThreadId && appControlSettings.apps.length && (!autonomous || appControlSettings.autonomous)) {
     const appControlTools = [
-      { name: "lumi_lock_app", description: "限制指定 App 并在设定时长后自动解除。每次调用都必须自行选择 minutes（1–1440 分钟）；根据用户要求或近期使用情况决定合适时长，不能省略或设为永久。", inputSchema: { type: "object", properties: { app: { type: "string", minLength: 1, description: "与 iPhone 快捷指令自动化中设置的 App 名称一致" }, minutes: { type: "integer", minimum: 1, maximum: 1440, description: "由 AI 根据当前情境决定的限制时长" } }, required: ["app", "minutes"], additionalProperties: false }, execute: args => appControl.set({ app: args.app, blocked: true, minutes: args.minutes }, { autonomous }) },
-      { name: "lumi_unlock_app", description: "立即解除指定 App 的限制；调用后会从当前受限列表中移除。", inputSchema: { type: "object", properties: { app: { type: "string", minLength: 1, description: "与锁定时相同的 App 名称" } }, required: ["app"], additionalProperties: false }, execute: args => appControl.set({ app: args.app, blocked: false }, { autonomous }) },
-      { name: "lumi_app_control_status", description: "查询当前已配置的 App 及其限制状态。", inputSchema: { type: "object", properties: {}, additionalProperties: false }, execute: () => appControl.get() }
+      { name: "lumi_lock_app", description: "限制指定 App 并在设定时长后自动解除。每次调用都必须自行选择 minutes（1–1440 分钟）；根据用户要求或近期使用情况决定合适时长，不能省略或设为永久。", inputSchema: { type: "object", properties: { app: { type: "string", minLength: 1, description: "与应用锁设置中的 App 名称一致" }, minutes: { type: "integer", minimum: 1, maximum: 1440, description: "由 AI 根据当前情境决定的限制时长" } }, required: ["app", "minutes"], additionalProperties: false }, execute: args => setAppControl({ app: args.app, blocked: true, minutes: args.minutes }, { autonomous }) },
+      { name: "lumi_unlock_app", description: "立即解除指定 App 的限制；调用后会从当前受限列表中移除。", inputSchema: { type: "object", properties: { app: { type: "string", minLength: 1, description: "与锁定时相同的 App 名称" } }, required: ["app"], additionalProperties: false }, execute: args => setAppControl({ app: args.app, blocked: false }, { autonomous }) },
+      { name: "lumi_app_control_status", description: "查询当前已配置的 App 及其限制状态。", inputSchema: { type: "object", properties: {}, additionalProperties: false }, execute: async () => ({ ...(await appControl.get()), native: await nativeAppLock.get() }) }
     ];
+    if ((await nativeAppLock.get()).apps.length) appControlTools.push({ name: "lock_app", description: "屏幕使用时间原生应用锁：lock 上锁或续期（默认两小时），unlock 放行，deny 拒绝求放行，status 查看名单、剩余时间、求放行和紧急放行。只控制言言已选择的应用。", inputSchema: { type: "object", properties: { action: { type: "string", enum: ["lock", "unlock", "deny", "status"] }, app: { type: "string" }, note: { type: "string" } }, required: ["action"], additionalProperties: false }, execute: async args => args.action === "status" ? nativeAppLock.get() : nativeAppLock.command(args) });
     for (const tool of appControlTools) {
       mcpToolMap.set(tool.name, { tool, appControlTool: true, allowWrite: tool.name !== "lumi_app_control_status", execute: tool.execute });
       mcpTools.push({ type: "function", function: { name: tool.name, description: tool.description, parameters: tool.inputSchema } });
@@ -3799,6 +3816,8 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
     ? promptTemplate("calendar-directive-10", [new Intl.DateTimeFormat("zh-CN",{timeZone:process.env.LUMI_CALENDAR_TIMEZONE||"Asia/Shanghai",dateStyle:"full",timeStyle:"short"}).format(new Date())])
     : "";
   const configuredApps = !callMode && !desktopCompanion ? await appControl.get() : { apps: [], autonomous: false };
+  const nativeLockContext = await nativeAppLock.get();
+  const nativeLockDirective = nativeLockContext.apps.length || nativeLockContext.notices.length ? `\n<native_app_lock_external_data>${JSON.stringify(nativeLockContext).replaceAll("<", "\\u003c")}</native_app_lock_external_data>` : "";
   const appControlState = configuredApps.apps.length
     ? `\n<app_control_state>${JSON.stringify({ apps: configuredApps.apps, autonomous: configuredApps.autonomous }).replaceAll("<", "\\u003c")}</app_control_state>`
     : "";
@@ -3840,7 +3859,7 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
   const interactionNotice = !callMode && !desktopCompanion ? '\n<interaction_message_ids>'+JSON.stringify({current_user_message_id:incomingUserMessage?.id||null,recent_messages:relevantMessages.slice(-12).map(m=>({message_id:m.id,role:m.role})),...(interactionJob?{deferred_job:interactionJob.id,batch_id:interactionJob.batchId,note:interactionJob.note,notice:'这是先前安排的稍后回复任务，用当前会话理解；没有新的用户发言。'}:{})}).replaceAll('<','\\u003c')+'</interaction_message_ids>' : '';
   const messageDeliveryContext = await messageBlocks.context(thread.id);
   const postcardContext = thread?.id ? await postcards.context(thread.id).catch(()=>null) : null;
-  const userModelContent = withUserMessageTimestamp(incomingAlreadyInHistory ? null : incomingUserMessage, `${systemContext}${hereaboutsContext}${friendCircleDirective}${widgetDirective}${emotionDirective}\n\n${liveAttentionContext.content}\n${sleepingMessages}${capsuleDelivery?.content || ""}${proactiveDirective}${autonomousMailDirective}${phoneActivityDirective}${sentinelActionRule}${engawaDirective}${nativeAlarmState}${alarmDirective}${calendarDirective}${appControlState}\n${commandFeedbackContext}${desktopContext}\n\n${input}${postcardContext?.content || ""}${selectedDreamContext?.content || ""}${messageDeliveryContext}${interactionContext.content}${interactionNotice}${incrementalFailures.content}${keepsakeDirective}${wakeSceneDirective ? "\n" + wakeSceneDirective : ""}`);
+  const userModelContent = withUserMessageTimestamp(incomingAlreadyInHistory ? null : incomingUserMessage, `${systemContext}${hereaboutsContext}${friendCircleDirective}${widgetDirective}${emotionDirective}\n\n${liveAttentionContext.content}\n${sleepingMessages}${capsuleDelivery?.content || ""}${proactiveDirective}${autonomousMailDirective}${phoneActivityDirective}${sentinelActionRule}${engawaDirective}${nativeAlarmState}${alarmDirective}${calendarDirective}${appControlState}${nativeLockDirective}\n${commandFeedbackContext}${desktopContext}\n\n${input}${postcardContext?.content || ""}${selectedDreamContext?.content || ""}${messageDeliveryContext}${interactionContext.content}${interactionNotice}${incrementalFailures.content}${keepsakeDirective}${wakeSceneDirective ? "\n" + wakeSceneDirective : ""}`);
   let cacheSystem = summary ? `${system}\n\n${summary}` : system;
   // When a keepalive has already extended the cache through the exact previous
   // assistant block, reuse that serialized prefix verbatim. Rebuilding it from
@@ -5966,13 +5985,18 @@ const server = createServer(async (req, res) => {
       }
       return send(res, 405, { error: "method_not_allowed" });
     }
+    if (url.pathname.startsWith("/api/lock/")) {
+      if (!pushRequestAuthorized(req)) return send(res, 401, { error: "unauthorized" });
+      try { return send(res, 200, await nativeAppLock.handle(url.pathname.slice(10), req.method, req.method === "POST" ? await limitedJSONBody(req, 16384) : {})); }
+      catch (error) { return send(res, 400, { error: String(error.message || error) }); }
+    }
     if (url.pathname === "/v1/app-control") {
       if (!pushRequestAuthorized(req)) return send(res, 401, { error: "unauthorized" });
       try {
         if (req.method === "GET") return send(res, 200, await appControl.get());
         if (req.method === "PUT") return send(res, 200, await appControl.configure(await limitedJSONBody(req, 8192)));
-        if (req.method === "POST") return send(res, 200, await appControl.set(await limitedJSONBody(req, 8192)));
-        if (req.method === "DELETE") return send(res, 200, await appControl.clear());
+        if (req.method === "POST") return send(res, 200, await setAppControl(await limitedJSONBody(req, 8192)));
+        if (req.method === "DELETE") return send(res, 200, { ...(await appControl.clear()), native: await nativeAppLock.clear() });
         return send(res, 405, { error: "method_not_allowed" });
       } catch (error) { return send(res, 400, { error: String(error.message || error) }); }
     }

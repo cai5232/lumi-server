@@ -95,7 +95,7 @@ test('the actual chat request assembler sends interaction data once in the new s
  try{
   const store=createLightInteractions(dir);await store.record(thread,'user',action(thread.messages[2],'read'));
   const context=await store.context(thread);
-  const variables=Object.fromEntries(['systemContext','hereaboutsContext','friendCircleDirective','widgetDirective','emotionDirective','sleepingMessages','proactiveDirective','autonomousMailDirective','phoneActivityDirective','sentinelActionRule','engawaDirective','nativeAlarmState','alarmDirective','calendarDirective','appControlState','commandFeedbackContext','desktopContext','messageDeliveryContext','keepsakeDirective','wakeSceneDirective','interactionNotice'].map(k=>[k,'']));
+  const variables=Object.fromEntries(['systemContext','hereaboutsContext','friendCircleDirective','widgetDirective','emotionDirective','sleepingMessages','proactiveDirective','autonomousMailDirective','phoneActivityDirective','sentinelActionRule','engawaDirective','nativeAlarmState','alarmDirective','calendarDirective','appControlState','nativeLockDirective','commandFeedbackContext','desktopContext','messageDeliveryContext','keepsakeDirective','wakeSceneDirective','interactionNotice'].map(k=>[k,'']));
   Object.assign(variables,{withUserMessageTimestamp,incomingAlreadyInHistory:false,incomingUserMessage:{id:randomUUID(),role:'user',content:'新的发言',createdAt:'2026-12-13T00:00:00Z'},liveAttentionContext:{content:''},capsuleDelivery:null,postcardContext:null,selectedDreamContext:null,incrementalFailures:{content:''},input:'新的发言',interactionContext:context});
   const user=runInNewContext(statement+'\nuserModelContent;',variables);
   const request={messages:[...structuredClone(thread.messages),{role:'user',content:user}]};
