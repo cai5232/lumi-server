@@ -82,3 +82,23 @@ test('interaction context envelopes stay private even if echoed by a model',()=>
  assert.equal(visibleResponse('正常回复<light_interactions>{"events":[]}</light_interactions><interaction_message_ids>{"current":123}</interaction_message_ids>'),'正常回复');
  assert.equal(visibleResponse('`<light_interactions>`'),'`<light_interactions>`');
 });
+
+test('the actual chat request assembler sends interaction data once in the new suffix and leaves historical text intact',async()=>{
+ const {runInNewContext}=await import('node:vm');
+ const {withUserMessageTimestamp}=await import('../src/user-message-timing.js');
+ const source=await readFile(new URL('../src/index.js',import.meta.url),'utf8');
+ const statement=source.split('\n').find(line=>line.trim().startsWith('const userModelContent = withUserMessageTimestamp('));
+ assert(statement,'test must exercise the production assembly expression');
+ const dir=await mkdtemp(join(tmpdir(),'lumi-light-request-'));const thread=makeThread(),original=JSON.stringify(thread.messages);
+ try{
+  const store=createLightInteractions(dir);await store.record(thread,'user',action(thread.messages[2],'read'));
+  const context=await store.context(thread);
+  const variables=Object.fromEntries(['systemContext','hereaboutsContext','friendCircleDirective','widgetDirective','emotionDirective','sleepingMessages','proactiveDirective','autonomousMailDirective','phoneActivityDirective','sentinelActionRule','engawaDirective','nativeAlarmState','alarmDirective','calendarDirective','appControlState','commandFeedbackContext','desktopContext','messageDeliveryContext','keepsakeDirective','wakeSceneDirective','interactionNotice'].map(k=>[k,'']));
+  Object.assign(variables,{withUserMessageTimestamp,incomingAlreadyInHistory:false,incomingUserMessage:{id:randomUUID(),role:'user',content:'新的发言',createdAt:'2026-12-13T00:00:00Z'},liveAttentionContext:{content:''},capsuleDelivery:null,postcardContext:null,selectedDreamContext:null,incrementalFailures:{content:''},input:'新的发言',interactionContext:context});
+  const user=runInNewContext(statement+'\nuserModelContent;',variables);
+  const request={messages:[...structuredClone(thread.messages),{role:'user',content:user}]};
+  assert(user.includes('<light_interactions>'));assert.equal((user.match(/<light_interactions>/g)||[]).length,1);
+  assert(user.includes(thread.messages[2].id));assert(user.includes('新的发言'));assert(!user.includes('旧的原话'));
+  assert.equal(JSON.stringify(request.messages.slice(0,-1)),original);assert.equal(JSON.stringify(thread.messages),original);
+ }finally{await rm(dir,{recursive:true,force:true});}
+});
