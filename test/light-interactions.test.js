@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {visibleResponse} from '../src/visible-response.js';
 import assert from 'node:assert/strict';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -75,4 +76,9 @@ test('deferred worker claims once and reconciles a committed receipt after resta
   // An uncertain running job with no receipt never repeats external tools.
   const before=thread.messages.length;thread=makeThread();await store.record(thread,'user',action(thread.messages[2],'read'));const next=await store.context(thread);await store.settle(thread.id,next.batchId,'pending',new Date(now+1000).toISOString(),'稍后');now+=2000;const other=(await store.jobs())[0];await store.claim(other.id);store=createLightInteractions(dir,{now:()=>now});await processLightInteractionJob(store,{...other,status:'running'},dependencies);assert.equal(generated,1);assert.equal((await store.batch(thread.id,next.batchId)).status,'interrupted');assert.equal(thread.messages.length,3);
  }finally{await rm(dir,{recursive:true,force:true});}
+});
+
+test('interaction context envelopes stay private even if echoed by a model',()=>{
+ assert.equal(visibleResponse('正常回复<light_interactions>{"events":[]}</light_interactions><interaction_message_ids>{"current":123}</interaction_message_ids>'),'正常回复');
+ assert.equal(visibleResponse('`<light_interactions>`'),'`<light_interactions>`');
 });
