@@ -1,3 +1,4 @@
+import {pruneNativeExcludedReplies} from './automatic-reply-exclusions.js';
 import { createAntiBaguwenGuard, antiBaguwenVisibleText } from './anti-baguwen.js';
 import {openHarnessRequestCapture} from './harness-request-capture.js';
 import { defaultPromptModules, prepareNativePrompts, readPromptModuleState, promptModulesRevision } from './prompt-modules.js';
@@ -58,6 +59,16 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
     : { ...config, protocol: 'anthropic' };
   return {
     diagnostic(threadId) { return diagnostics.get(threadId) || null; },
+    async excludeMatchingReplies(threadId) {
+      const key=`${threadId}:chat`;
+      const release=await store.lock(key);
+      try {
+        const state=await store.read(key);
+        const removed=await pruneNativeExcludedReplies(config.root,state);
+        if(removed)await store.write(key,state);
+        return removed;
+      }finally{await release();}
+    },
     async warm(threadId, { signal, route = null } = {}) {
       const cfg = routeConfig(route);
       const key = `${threadId}:chat`;
@@ -67,6 +78,7 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
       try {
         release = await store.lock(key);
         const state = await store.read(key);
+        if(await pruneNativeExcludedReplies(config.root,state)) await store.write(key,state);
         if (state?.status !== 'ready' || state.diagnostic?.model !== cfg.model || !state.warmSetup || state.warmDisabled) return { attempted: false, reason: 'no_eligible_session' };
         const currentPromptRevision = promptModulesRevision(await readPromptModuleState(join(config.root, '..', 'prompt-modules')));
         if ((state.warmSetup.nativePromptRevision || null) !== currentPromptRevision) return { attempted: false, reason: 'prompt_modules_changed' };
@@ -126,6 +138,7 @@ export function createHarnessRuntime(config, { loadSDK = () => import('@anthropi
         release = await store.lock(key);
         const sdk = await loadSDK();
         previous = ephemeral ? null : await store.read(key);
+        if(previous && await pruneNativeExcludedReplies(config.root,previous)) await store.write(key,previous);
         const rawSystem = messages.filter(m => m.role === 'system' || m.role === 'developer').map(m => m.content).join('\n\n');
         const cwd = join(config.root, 'workspaces', fingerprint(key));
         const nativePrompts = await prepareNativePrompts({directory:join(config.root, '..', 'prompt-modules'),cwd,system:rawSystem,persona,modules:['chat','wake'].includes(scope)?undefined:defaultPromptModules()});

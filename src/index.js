@@ -1,3 +1,4 @@
+import {isAutomaticallyExcludedReply,markAutomaticReplyExclusions} from './automatic-reply-exclusions.js';
 import {createLightInteractions, createLightInteractionRoute, lightInteractionTools, executeLightInteraction, processLightInteractionJob} from './light-interactions.js';
 import { createHarnessModelCatalog, createRouteModelCatalog, harnessConfigForModel } from './harness-models.js';
 import { createMessageBlockStore, createMessageBlockRoute } from './message-block.js';
@@ -1577,6 +1578,8 @@ async function persistChatThread(id, snapshot) {
     const messages = Array.from(messagesByID.values()).sort((a, b) => new Date(a.createdAt).valueOf() - new Date(b.createdAt).valueOf());
     const diaries = mergeDiaryEntries(stored.diaries || [], snapshot.diaries || []);
     all[id] = { ...stored, ...snapshot, messages, diaries };
+    const automaticExclusions=markAutomaticReplyExclusions(all[id]);
+    if(automaticExclusions.length) clearContextCache(all[id]);
     // A chat started before asynchronous compaction may finish afterwards.
     // Preserve the newer on-disk summary instead of undoing that compaction.
     if (Date.parse(stored.compactedAt || "") > Date.parse(snapshot.compactedAt || "") ||
@@ -1592,6 +1595,7 @@ async function persistChatThread(id, snapshot) {
       all[id].cacheKeepaliveAt = 0;
     }
     await saveThreads(all);
+    if(automaticExclusions.length) await kimiHarness.excludeMatchingReplies(id).catch(()=>console.warn("[context] native exclusion will retry before next request"));
     return all[id];
   });
   chatPersistenceQueues.set(id, operation.finally(() => {
@@ -4103,7 +4107,7 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
   if (harnessTurn?.receipt && !(proactive && customProvider?.runtime === "kimi-harness")) {
     const expected = [...modelChatMessages(thread),
       ...(incomingUserMessage && !thread.messages.some(m => m.id === incomingUserMessage.id) ? [incomingUserMessage] : []),
-      { role: "assistant", content, toolCalls }];
+      ...(isAutomaticallyExcludedReply(content)?[]:[{ role: "assistant", content, toolCalls }])];
     await (harnessTurn.receipt.runtime === "kimi-acp" ? kimiAcp : kimiHarness).finalize(harnessTurn.receipt, historyFingerprint(expected), expected);
   }
   if (proactive && incrementalFailures.ids.length) {
@@ -7254,6 +7258,13 @@ server.on("upgrade", (req, socket, head) => {
   socket.on("close", () => upstream.destroy());
 });
 
+// Apply the same exact rule to the already-visible matching reply on startup.
+{
+ const all=await readThreads();let changed=false;
+ for(const thread of Object.values(all))if(markAutomaticReplyExclusions(thread).length){clearContextCache(thread);changed=true;}
+ if(changed)await saveThreads(all);
+ for(const thread of Object.values(all))if(thread.automaticReplyExclusions?.length)await kimiHarness.excludeMatchingReplies(thread.id);
+}
 await loadSavedZenMuxKey();
 await loadCacheStats();
 await loadProactiveSettings();
