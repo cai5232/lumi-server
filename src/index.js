@@ -1,3 +1,4 @@
+import {createLightInteractions, createLightInteractionRoute, lightInteractionTools, executeLightInteraction, processLightInteractionJob} from './light-interactions.js';
 import { createHarnessModelCatalog, createRouteModelCatalog, harnessConfigForModel } from './harness-models.js';
 import { createMessageBlockStore, createMessageBlockRoute } from './message-block.js';
 import {openTagPrompts} from './tag-prompts.js';
@@ -210,6 +211,9 @@ const worldBookStore = new WorldBookStore(join(dataDir, "world-books.json"));
 const mcpClientStore = new McpClientStore(join(dataDir, "mcp-clients.json"));
 const threadPath = join(dataDir, "threads.json");
 const chatHistoryReader = createChatHistoryReader(threadPath);
+const lightInteractions = createLightInteractions(dataDir);
+const interactionTurnThreads = new Map();
+const lightInteractionRoute = createLightInteractionRoute({store:lightInteractions,readThread:id=>chatHistoryReader.thread(id),authorized:pushRequestAuthorized,readBody:req=>limitedJSONBody(req,32768),send});
 const manualCompactionJobs = createManualCompactionJobs(join(dataDir, "manual-compaction-jobs"));
 const emotionStatePath = join(dataDir, "emotion-state.json");
 const pulseStore = createPulseStore(join(dataDir, "pulse-state.json"));
@@ -1062,10 +1066,43 @@ async function sampleLumiPulse() {
   }
 }
 
+// Pending jobs are persistent. A stable job/message ID plus delivery reconciliation
+// prevents replaying a delivered reply after a restart. Uncertain in-flight jobs
+// are marked interrupted rather than repeating model tools or sending twice.
+async function runDueLightInteractionReplies() {
+ for(const job of await lightInteractions.jobs()){
+  if(activeChatThreads.has(job.threadId)||pendingForegroundChats.has(job.threadId)||foregroundCalls.has(job.threadId))continue;
+  activeChatThreads.add(job.threadId);
+  try{
+   await processLightInteractionJob(lightInteractions,job,{
+    loadThread:async id=>(await readThreads())[id],
+    deliver:async(thread,claimed)=>{
+     const route=await callProviderRoute({},thread);
+     const generated=await generateReply({input:'',worldBookInput:'',thread,proactive:true,sentinelActions:['message'],provider:route.provider,model:route.model,customProvider:route.customProvider,interactionJob:claimed});
+     if(generated.silentWake||!generated.content.trim())return {silent:true};
+     const message={id:claimed.id,role:'assistant',content:generated.content,modelContent:generated.modelContent,precedingUserModelContent:generated.userModelContent,thinking:generated.thinking,toolCalls:generated.toolCalls||[],contentType:'sentinel',interactionJobID:claimed.id,createdAt:new Date().toISOString()};
+     thread.messages.push(message);
+     thread.lastMeasuredInputTokens=generated.measuredInputTokens;
+     thread.cacheSystem=generated.cacheSystem;
+     thread.cacheRequestStartedAt=generated.cacheRequestStartedAt;
+     thread.cacheKeepaliveMessages=generated.cacheKeepaliveMessages;
+     thread.cacheKeepaliveAssistantContent=generated.modelContent;
+     thread.cacheKeepaliveSnapshotKind='proactive';
+     await persistChatThread(thread.id,thread);
+     if(generated.harnessReceipt)await kimiHarness.finalize(generated.harnessReceipt,historyFingerprint(modelChatMessages(thread)),modelChatMessages(thread));
+     void sendProactivePush(thread.id,message.content,{messageCreatedAt:message.createdAt}).catch(()=>{});
+     return {messageID:message.id};
+    }
+   });
+  }finally{interactionTurnThreads.delete(job.threadId);activeChatThreads.delete(job.threadId);}
+ }
+}
+
 async function runBackgroundPulse() {
   if (backgroundPulseInFlight) return;
   backgroundPulseInFlight = true;
   try {
+  await runDueLightInteractionReplies();
   const threads = await readThreads();
   const now = Date.now();
   proactiveDiagnostics.lastCheckAt = new Date(now).toISOString();
@@ -2408,6 +2445,12 @@ async function callModel({ messages, harnessContext = null, maxOutputTokens, use
   }
   const mcpToolMap = new Map();
   const mcpTools = [];
+  if(mcpThreadId && !singleAttempt && interactionTurnThreads.has(mcpThreadId)) {
+    for(const tool of lightInteractionTools){
+      mcpToolMap.set(tool.name,{tool,lightInteractionTool:true,allowWrite:true,execute:args=>executeLightInteraction(lightInteractions,interactionTurnThreads.get(mcpThreadId),tool.name,args)});
+      mcpTools.push({type:'function',function:{name:tool.name,description:tool.description,parameters:tool.inputSchema}});
+    }
+  }
   if (mcpThreadId && !singleAttempt && circleAccess) {
     try {
       for (const entry of await loadFriendCircleTools(circleAccess, signal)) {
@@ -2557,7 +2600,7 @@ async function callModel({ messages, harnessContext = null, maxOutputTokens, use
     if (tagActionOut) tagActionOut.executors = new Map(tagActionDocs.map(doc => [doc.name, mcpToolMap.get(doc.name).execute]));
   }
   const anthropicLocalTools = nativeAnthropic && mcpRound < 4
-    ? mcpTools.filter(({ function: tool }) => nativeKimiCache || customProvider?.apiFormat === "anthropic" || mcpToolMap.get(tool.name)?.server?.id === ENGAWA_SERVER_ID || mcpToolMap.get(tool.name)?.engawaPhoto || mcpToolMap.get(tool.name)?.chibi || mcpToolMap.get(tool.name)?.hereabouts || mcpToolMap.get(tool.name)?.eventide || mcpToolMap.get(tool.name)?.postcards || mcpToolMap.get(tool.name)?.memeRadar || mcpToolMap.get(tool.name)?.dreamvault || mcpToolMap.get(tool.name)?.icloudCalendar || mcpToolMap.get(tool.name)?.tool?.name === "surf_web_and_save" || mcpToolMap.get(tool.name)?.appControlTool || mcpToolMap.get(tool.name)?.lubdubTool || mcpToolMap.get(tool.name)?.friendCircleTool || mcpToolMap.get(tool.name)?.nativeAlarmTool)
+    ? mcpTools.filter(({ function: tool }) => nativeKimiCache || customProvider?.apiFormat === "anthropic" || mcpToolMap.get(tool.name)?.server?.id === ENGAWA_SERVER_ID || mcpToolMap.get(tool.name)?.engawaPhoto || mcpToolMap.get(tool.name)?.chibi || mcpToolMap.get(tool.name)?.hereabouts || mcpToolMap.get(tool.name)?.eventide || mcpToolMap.get(tool.name)?.postcards || mcpToolMap.get(tool.name)?.memeRadar || mcpToolMap.get(tool.name)?.dreamvault || mcpToolMap.get(tool.name)?.icloudCalendar || mcpToolMap.get(tool.name)?.tool?.name === "surf_web_and_save" || mcpToolMap.get(tool.name)?.appControlTool || mcpToolMap.get(tool.name)?.lubdubTool || mcpToolMap.get(tool.name)?.lightInteractionTool || mcpToolMap.get(tool.name)?.friendCircleTool || mcpToolMap.get(tool.name)?.nativeAlarmTool)
       .map(({ function: tool }) => ({ name: tool.name, description: tool.description, input_schema: tool.parameters }))
     : [];
   if (isHarness) {
@@ -3463,7 +3506,7 @@ async function callProviderRoute(input, thread) {
   return { provider, model };
 }
 
-async function generateReply({ input, incomingUserMessage, worldBookInput = input, images = [], emojiCatalog = {}, allowSpeech = false, speechProvider = "", speechModel = "", systemPrompt, thread, proactive = false, sentinelActions = null, callMode = false, callHistory = [], provider = "", model = "", customProvider = null, signal = null, desktopCompanion = false, forceDesktopDanmaku = false, wakeSceneTriggers = null, nativeAlarmMessageID = null, onVisibleText = null }) {
+async function generateReply({ input, incomingUserMessage, worldBookInput = input, images = [], emojiCatalog = {}, allowSpeech = false, speechProvider = "", speechModel = "", systemPrompt, thread, proactive = false, sentinelActions = null, callMode = false, callHistory = [], provider = "", model = "", customProvider = null, signal = null, desktopCompanion = false, forceDesktopDanmaku = false, wakeSceneTriggers = null, nativeAlarmMessageID = null, onVisibleText = null, interactionJob = null }) {
   if (!desktopCompanion) await refreshMurmurState(thread?.id || "default", { online: !proactive });
   const savedModelRoute = thread ? await resolveMurmurRoute(thread.id, thread) : null;
   if (["kimi-harness", "kimi-acp"].includes(savedModelRoute?.customProvider?.runtime)) {
@@ -3788,9 +3831,12 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
   const incomingAlreadyInHistory = incomingUserMessage?.id && relevantMessages.some(message => message.id === incomingUserMessage.id);
   const incrementalFailures = ["kimi-harness", "kimi-acp"].includes(customProvider?.runtime)
     ? incrementalFailureDelivery(failureTimeline) : {ids: [], content: ""};
+  const interactionThread = {...thread,messages:[...thread.messages,...(incomingUserMessage && !thread.messages.some(m=>m.id===incomingUserMessage.id)?[incomingUserMessage]:[])]};
+  const interactionContext = !callMode && !desktopCompanion ? await lightInteractions.context(thread) : {content:'',batchId:null};
+  const interactionNotice = !callMode && !desktopCompanion ? '\n<interaction_message_ids>'+JSON.stringify({current_user_message_id:incomingUserMessage?.id||null,recent_messages:relevantMessages.slice(-12).map(m=>({message_id:m.id,role:m.role})),...(interactionJob?{deferred_job:interactionJob.id,batch_id:interactionJob.batchId,note:interactionJob.note,notice:'这是先前安排的稍后回复任务，用当前会话理解；没有新的用户发言。'}:{})}).replaceAll('<','\\u003c')+'</interaction_message_ids>' : '';
   const messageDeliveryContext = await messageBlocks.context(thread.id);
   const postcardContext = thread?.id ? await postcards.context(thread.id).catch(()=>null) : null;
-  const userModelContent = withUserMessageTimestamp(incomingAlreadyInHistory ? null : incomingUserMessage, `${systemContext}${hereaboutsContext}${friendCircleDirective}${widgetDirective}${emotionDirective}\n\n${liveAttentionContext.content}\n${sleepingMessages}${capsuleDelivery?.content || ""}${proactiveDirective}${autonomousMailDirective}${phoneActivityDirective}${sentinelActionRule}${engawaDirective}${nativeAlarmState}${alarmDirective}${calendarDirective}${appControlState}\n${commandFeedbackContext}${desktopContext}\n\n${input}${postcardContext?.content || ""}${selectedDreamContext?.content || ""}${messageDeliveryContext}${incrementalFailures.content}${keepsakeDirective}${wakeSceneDirective ? "\n" + wakeSceneDirective : ""}`);
+  const userModelContent = withUserMessageTimestamp(incomingAlreadyInHistory ? null : incomingUserMessage, `${systemContext}${hereaboutsContext}${friendCircleDirective}${widgetDirective}${emotionDirective}\n\n${liveAttentionContext.content}\n${sleepingMessages}${capsuleDelivery?.content || ""}${proactiveDirective}${autonomousMailDirective}${phoneActivityDirective}${sentinelActionRule}${engawaDirective}${nativeAlarmState}${alarmDirective}${calendarDirective}${appControlState}\n${commandFeedbackContext}${desktopContext}\n\n${input}${postcardContext?.content || ""}${selectedDreamContext?.content || ""}${messageDeliveryContext}${interactionContext.content}${interactionNotice}${incrementalFailures.content}${keepsakeDirective}${wakeSceneDirective ? "\n" + wakeSceneDirective : ""}`);
   let cacheSystem = summary ? `${system}\n\n${summary}` : system;
   // When a keepalive has already extended the cache through the exact previous
   // assistant block, reuse that serialized prefix verbatim. Rebuilding it from
@@ -3889,6 +3935,7 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
     harnessPending.set(thread.id, harnessTurn);
   }
   let raw;
+  if(!callMode && !desktopCompanion) interactionTurnThreads.set(thread.id,interactionThread);
   try { raw = await callModel({
     harnessContext: harnessTurn,
     toolTrace: performedToolCalls, circleAccess, tagActionOut: tagActionState,
@@ -3919,7 +3966,7 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
       cacheContinuity.readTokens = cachedRead;
       cacheContinuity.writeTokens = cachedWrite;
     }
-  }); } finally { if (harnessTurn) harnessPending.delete(thread.id); }
+  }); } finally { interactionTurnThreads.delete(thread.id); if (harnessTurn) harnessPending.delete(thread.id); }
   if (desktopCompanion) return { desktopCompanionRaw: raw };
   raw = raw.replace(/<(request_failures?)\b[^>]*>[\s\S]*?(?:<\/\1>|$)/gi, "");
   const traceStart = raw.indexOf("<lumi_tool_calls>");
@@ -4013,7 +4060,8 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
   let content = stripInternalContextMarkup(visibleRaw.replace(/<memory>[\s\S]*?<\/memory>/gi, "").replace(/<user_remark>[\s\S]*?<\/user_remark>/gi, "").replace(/<emotion_update\b[^>]*>[\s\S]*?<\/emotion_update>/gi, "").replace(/<speech>[\s\S]*?<\/speech>/gi, "").replace(/<emoji_mood>[\s\S]*?<\/emoji_mood>/gi, "").replace(/<gallery_collection>[\s\S]*?<\/gallery_collection>/gi, "").replace(/<diary_entry>[\s\S]*?<\/diary_entry>/gi, "").replace(/<diary_action>[\s\S]*?<\/diary_action>/gi, "").replace(/<promise_alarm_decision>[\s\S]*?<\/promise_alarm_decision>/gi, "").replace(/<calendar_events>[\s\S]*?<\/calendar_events>/gi, "").replace(/<call_decision>[\s\S]*?<\/call_decision>/gi, "").replace(/<call_user_text>[\s\S]*?<\/call_user_text>/gi, "").replace(/<html_title>[\s\S]*?<\/html_title>/gi, ""));
   content = visibleResponse(stripOptionMarkers(content));
   // Capture delivery intent before HTML/photo extraction can hide the token.
-  const silentWake = proactive && (content.includes(SILENT_WAKE_TOKEN) || sentinelDecision?.action === "none");
+  const interactionBatch = interactionContext.batchId ? await lightInteractions.batch(thread.id,interactionContext.batchId) : null;
+  const silentWake = proactive && (content.includes(SILENT_WAKE_TOKEN) || sentinelDecision?.action === "none" || (interactionContext.status==='open' && ['silent','pending'].includes(interactionBatch?.status)));
   const filterWakeFinding = proactive ? wakeFindingFilter(relevantMessages, toolCalls) : null;
   const wakeContent = filterWakeFinding ? filterWakeFinding(content) : content;
   let wakeFindingRemoved = wakeContent !== content;
@@ -4900,6 +4948,7 @@ const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://${req.headers.host}`);
     if (await memoryDashboardRoute(req, res, url)) return;
+    if (await lightInteractionRoute(req,res,url)) return;
     if (await messageBlockRoute(req, res, url)) return;
     if (url.pathname === '/v1/push/identity' && req.method === 'PUT') {
       if (!pushRequestAuthorized(req)) return send(res, 401, { error: 'unauthorized' });
@@ -7059,6 +7108,7 @@ const server = createServer(async (req, res) => {
         id: randomUUID(),
         role: "assistant",
         content: visibleContent,
+        ...(speech ? {speechDuration:speech.duration,speechScript:speechText}:{}),
         toolCalls: generated.toolCalls || [],
         thinking: generated.thinking,
         // Used only when reconstructing the exact model-side history for prompt cache.
