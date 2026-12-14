@@ -75,8 +75,8 @@ export function createLightInteractions(directory, {now = Date.now} = {}) {
   }
   function project(events) {
     const states=new Map();
-    for(const e of events){const key=[e.bubbleId,e.actor,e.kind,e.kind==='reaction'?e.value.emoji:''].join(':');
-      states.set(key,{messageId:e.messageId,bubbleId:e.bubbleId,actor:e.actor,kind:e.kind,value:e.value,at:e.at});}
+    for(const e of events){const key=[e.bubbleId,e.actor,e.kind,e.kind==='reaction'?e.value.emoji:(e.kind.startsWith('voice_')?e.playId:'')].join(':');
+      states.set(key,{messageId:e.messageId,bubbleId:e.bubbleId,actor:e.actor,kind:e.kind,playId:e.playId,value:e.value,at:e.at});}
     return [...states.values()];
   }
   return {

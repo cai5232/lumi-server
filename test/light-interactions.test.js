@@ -42,6 +42,8 @@ test('voice sessions, latest read projection, exact original text lookup and res
   await assert.rejects(store.record(thread,'user',action(m,'voice_ended',{playId})),/开始/);
   const start=action(m,'voice_started',{playId});await store.record(thread,'user',start);await store.record(thread,'user',start);
   await store.record(thread,'user',action(m,'voice_ended',{playId}));
+  const secondPlay=randomUUID();await store.record(thread,'user',action(m,'voice_started',{playId:secondPlay}));
+  const played=(await store.snapshot(thread)).states;assert.equal(played.filter(x=>x.kind==='voice_started').length,2);assert.equal(played.find(x=>x.kind==='voice_ended').playId,playId);
   await store.record(thread,'user',action(m,'transcript_viewed'));
   await store.record(thread,'user',action(thread.messages[0],'read'));await store.record(thread,'user',action(m,'read'));
   const context=await store.context(thread);assert(context.content.includes('voice_started'));assert(context.content.includes('voice_ended'));assert(context.content.includes('transcript_viewed'));
