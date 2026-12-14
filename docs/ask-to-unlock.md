@@ -13,3 +13,5 @@ APNs uses existing delivery infrastructure with mutable-content locks payload; s
 No model/persona/session/memory/compression changes. Only current-message suffix carries lock state; historical messages are not rewritten. No app is selected/locked automatically as part of installation.
 
 Validation: 22 app-lock, tag-action, automatic-reply-exclusion and light-interaction tests passed. Signed arm64 build75 including all extensions passed. Native permission/picker/shield behavior must be confirmed on the user's physical iPhone after individual authorization; simulator cannot substitute for Screen Time enforcement.
+
+Host HTTP integration additionally verifies routing before the existing Duetto /api proxy, auth denial, roster registration, lock/request/unlock roundtrip. Original chat-wake-chat system/tools/session cache regression passes. The older standalone cache-keepalive prefix assertion at line205 fails identically on pre-upgrade ce440f7 and this branch; left unchanged.

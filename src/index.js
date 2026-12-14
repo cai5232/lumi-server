@@ -4959,7 +4959,7 @@ const server = createServer(async (req, res) => {
     if (!isFriendCirclePath(url.pathname)) return send(res, 404, { error: "not_found" });
     return friendCircleProxy(req, res, url);
   }
-  if (req.url?.startsWith("/api/") || req.url?.startsWith("/pkg/")) return proxyDuetto(req, res);
+  if ((req.url?.startsWith("/api/") && !req.url?.startsWith("/api/lock/")) || req.url?.startsWith("/pkg/")) return proxyDuetto(req, res);
   if (req.method === "GET" && req.url?.split("?")[0] === "/together-listen") {
     res.writeHead(302, { location: "/pkg/index.html" });
     return res.end();
