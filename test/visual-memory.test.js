@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { createVisualMemory,visualSourceMessage,visualParts } from '../src/visual-memory.js';
 import { TOOL_IMAGES,sdkToolResponse } from '../src/tool-media.js';
 const python=process.env.LUMI_TEST_VISUAL_PYTHON;
-const image='data:image/png;base64,'+await readFile('/private/tmp/lumi-visual-fixture.b64','utf8').then(s=>s.trim()).catch(()=> '');
+const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAgUlEQVR4nNXOMREAIBDAsFJxzPhXgQRE/MA1CrLuPpRJnMRJnMRJnMRJnMRJnMRJnMRJnMRJnMRJnMRJnMRJnMRJnMRJnMRJnMRJnMRJnMRJnMRJnMRJnMRJnMRJnMRJnMRJnMRJnMRJnMRJnMRJnMRJnMRJnMRJnMRJnMT5OzD1AMRPAgbHkXdiAAAAAElFTkSuQmCC';
 const config={enabled:true,baseURL:'https://fixture.invalid/v1',apiKey:'secret-fixture',protocol:'openai',embeddingModel:'google/gemini-embedding-2',captionModel:'flash-lite',maxRequestsPerDay:100};
 async function setup(t){const dir=await mkdtemp(join(tmpdir(),'lumi-visual-'));const threads={default:{id:'default',messages:[]}};const requests=[];
  const vm=createVisualMemory(dir,{python,readThreads:async()=>threads,fetchImpl:async(url,options)=>{const b=JSON.parse(options.body);requests.push({url,b});
