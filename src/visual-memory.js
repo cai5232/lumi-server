@@ -138,6 +138,7 @@ export function createVisualMemory(dataDir,{readThreads=async()=>({}),fetchImpl=
     upload:async dataURL=>{const m=String(dataURL).match(/^data:(image\/(?:jpeg|png|webp|gif));base64,([\s\S]+)$/);if(!m||Buffer.from(m[2],'base64').length>8*1024*1024)throw Error('照片上限8MiB');return rpc('upload',{data:m[2],name:'portrait.'+m[1].split('/')[1]});},
     media:id=>rpc('media',{id}),
     async retire(ids){if((await config()).enabled)await rpc('retire',{ids});},
+    release(threadId){for(const [id,row] of transient)if(row.message.conversation_id===threadId)transient.delete(id);},
     close:async()=>{closed=true;await stop();},
     _rpc:rpc,_provider:provider
   };

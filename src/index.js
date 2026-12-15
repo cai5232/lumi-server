@@ -7228,7 +7228,7 @@ const server = createServer(async (req, res) => {
       if (invite) await sendIncomingCallPush(id, invite);
       else void sendProactivePush(id, visibleContent, { messageCreatedAt: assistantMessage.createdAt }).catch(error => console.warn(`reply push failed: ${error.message}`));
       return { widgetContextAccepted: contextAccepted, userMessage: publicChatMessage(storedUserMessage), assistantMessage: publicChatMessage(assistantMessage), updatedOptionMessage, galleryItems, galleryMessages, memorySaved: generated.memorySaved, aiRemark: threads[id].aiRemark || "", speechAudioBase64: speech?.audioBase64 || null, speechDuration: speech?.duration || null, speechScript: speech ? speechText : null, speechError };
-      })();
+      })().finally(() => visualMemory.release(id));
       recentMessageRequests.set(key, { fingerprint, result, expiresAt: Infinity });
       try {
         const response = await result;

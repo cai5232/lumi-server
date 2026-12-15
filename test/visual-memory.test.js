@@ -29,7 +29,9 @@ test('real upstream worker indexes image, links followup, opens evidence; removi
  const opened=await vm.recall(threads.default,{action:'open',image_id:user.id+':0'});assert.equal(opened[TOOL_IMAGES].length,1);assert(!JSON.stringify(opened).includes('base64'));assert.equal(sdkToolResponse(opened).content.some(p=>p.type==='image'),true);
  const paidImage=requests.filter(r=>typeof r.b.input==='object').length;assert.equal(paidImage,1);
  const again={id:randomUUID(),role:'user',content:'又发同一张',createdAt:new Date().toISOString()};threads.default.messages.push(again);await vm.prepare(threads.default,again,[image]);await vm._rpc('drain');assert.equal(requests.filter(r=>typeof r.b.input==='object').length,paidImage);
+ vm.release('default');
  threads.default.contextExcludedMessageIDs=[user.id];const removed=await vm.recall(threads.default,{action:'open',image_id:user.id+':0'});assert.equal((removed[TOOL_IMAGES]||[]).length,0);
+ threads.default.contextExcludedMessageIDs=[];threads.default.messages=threads.default.messages.filter(m=>m.id!==user.id);const deleted=await vm.recall(threads.default,{action:'open',image_id:user.id+':0'});assert.equal((deleted[TOOL_IMAGES]||[]).length,0);
 });
 test('worker startup failure disables the feature rather than reporting an enabled but unusable module',async t=>{
  const dir=await mkdtemp(join(tmpdir(),'lumi-visual-missing-python-'));const vm=createVisualMemory(dir,{python:join(dir,'missing-interpreter')});
