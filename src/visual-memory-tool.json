@@ -1,0 +1,58 @@
+{
+  "name": "recall_image",
+  "description": "用 search 按画面、聊天原话、分享日期、记忆桶或相似图片查找用户分享过的图。需要查看用户本人的照片时，给 person 填“我”。从结果中选出 image_id，用 open 查看原图和随图记录。核对人物或场合时，查看用户的原话或相册标注。",
+  "inputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "action"
+    ],
+    "properties": {
+      "action": {
+        "type": "string",
+        "enum": [
+          "search",
+          "open"
+        ]
+      },
+      "query": {
+        "type": "string",
+        "maxLength": 500,
+        "description": "画面特征或记得的原话。与 person 一起使用时，填写相册备注中的关键词。"
+      },
+      "date_from": {
+        "type": "string",
+        "description": "分享时间的起始日，按宿主设置的时区填写 YYYY-MM-DD，包含当天。"
+      },
+      "date_to": {
+        "type": "string",
+        "description": "分享时间的截止日，按宿主设置的时区填写 YYYY-MM-DD，包含当天。"
+      },
+      "bucket_id": {
+        "type": "string",
+        "description": "在指定的记忆桶里查找。"
+      },
+      "similar_to": {
+        "type": "string",
+        "description": "填写聊天图片的 image_id，查找其他相似图片。"
+      },
+      "person": {
+        "type": "string",
+        "enum": [
+          "我"
+        ],
+        "description": "填“我”查用户本人相册。查日常分享的照片时省略。"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 6,
+        "default": 4
+      },
+      "image_id": {
+        "type": "string",
+        "description": "open 时原样填入搜索结果中的 image_id。"
+      }
+    }
+  }
+}
