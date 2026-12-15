@@ -31,3 +31,8 @@ test('real upstream worker indexes image, links followup, opens evidence; removi
  const again={id:randomUUID(),role:'user',content:'又发同一张',createdAt:new Date().toISOString()};threads.default.messages.push(again);await vm.prepare(threads.default,again,[image]);await vm._rpc('drain');assert.equal(requests.filter(r=>typeof r.b.input==='object').length,paidImage);
  threads.default.contextExcludedMessageIDs=[user.id];const removed=await vm.recall(threads.default,{action:'open',image_id:user.id+':0'});assert.equal((removed[TOOL_IMAGES]||[]).length,0);
 });
+test('worker startup failure disables the feature rather than reporting an enabled but unusable module',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'lumi-visual-missing-python-'));const vm=createVisualMemory(dir,{python:join(dir,'missing-interpreter')});
+ t.after(async()=>{await vm.close();await rm(dir,{recursive:true,force:true});});
+ await assert.rejects(vm.save(config),/启动失败|停止/);assert.equal((await vm.settings()).enabled,false);
+});

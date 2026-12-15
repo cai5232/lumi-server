@@ -1,0 +1,19 @@
+{
+  "$schema": "https://schema.railpack.com",
+  "provider": "node",
+  "packages": { "python": "3.11" },
+  "steps": {
+    "build": {
+      "commands": [
+        "...",
+        "python -m venv /app/.visual-venv",
+        "/app/.visual-venv/bin/pip install --disable-pip-version-check -r requirements.txt"
+      ]
+    }
+  },
+  "deploy": {
+    "startCommand": "npm start",
+    "inputs": ["...", { "step": "build", "include": ["/app/.visual-venv"] }],
+    "variables": { "LUMI_VISUAL_PYTHON": "/app/.visual-venv/bin/python" }
+  }
+}

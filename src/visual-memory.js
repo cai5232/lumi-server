@@ -44,7 +44,7 @@ export function createVisualMemory(dataDir,{readThreads=async()=>({}),fetchImpl=
       if(c.enabled&&(!c.baseURL||!c.apiKey||!c.embeddingModel||!c.captionModel))throw Error('先配置照片记忆独立地址、Key及两种模型');
       await atomic('settings.json',c);return publicConfig(c);
     });
-    await stop();restartAfter=0;if(result.enabled)await start();return result;
+    await stop();restartAfter=0;if(result.enabled){try{await start();}catch(error){await serial(async()=>{const c=await config();c.enabled=false;await atomic('settings.json',c);});await stop();throw error;}}return result;
   }
   function endpoint(c,kind) {
     const model=kind==='caption'?c.captionModel:c.embeddingModel;
@@ -57,7 +57,7 @@ export function createVisualMemory(dataDir,{readThreads=async()=>({}),fetchImpl=
     const c=await config();if(!c.enabled&&!force)throw Error('visual_memory_disabled');
     const key=hash(JSON.stringify([c.baseURL,c.apiKey,c.protocol,c.embeddingModel,c.captionModel,params]));
     const cached=await read('provider-'+key+'.json',null);
-    if(cached?.ok)return cached.value;if(cached?.retryAfter>Date.now())throw Error('visual_request_cooling_down');
+    if(cached?.ok)return cached.value;if(cached?.retryAfter>Date.now()&&!force)throw Error('visual_request_cooling_down');
     if(calls.has(key))return calls.get(key);
     const task=(async()=>{
       const kind=params.kind, started=Date.now(), id=randomUUID(), day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
@@ -69,7 +69,7 @@ export function createVisualMemory(dataDir,{readThreads=async()=>({}),fetchImpl=
         const headers={'content-type':'application/json'};
         if(c.protocol==='openai'||c.authMode==='bearer')headers.authorization='Bearer '+c.apiKey;else headers['x-goog-api-key']=c.apiKey;
         let body;
-        if(c.protocol==='openai')body=kind==='caption'?{model:c.captionModel,messages:[{role:'user',content:[{type:'text',text:CAPTION},{type:'image_url',image_url:{url:`data:${params.mime};base64,${params.data}`}}]}],max_tokens:512,temperature:0}:{model:c.embeddingModel,input:params.data?{content:[{type:'image_url',image_url:{url:`data:${params.mime};base64,${params.data}`}}]}:'task: search result | query: '+String(params.text||'').slice(0,3000),encoding_format:'float'};
+        if(c.protocol==='openai')body=kind==='caption'?{model:c.captionModel,messages:[{role:'user',content:[{type:'text',text:CAPTION},{type:'image_url',image_url:{url:`data:${params.mime};base64,${params.data}`}}]}],max_tokens:512,temperature:0,reasoning:{enabled:false}}:{model:c.embeddingModel,input:params.data?{content:[{type:'image_url',image_url:{url:`data:${params.mime};base64,${params.data}`}}]}:'task: search result | query: '+String(params.text||'').slice(0,3000),encoding_format:'float'};
         else body=kind==='caption'?{contents:[{role:'user',parts:[{text:CAPTION},inline]}],generationConfig:{temperature:0,maxOutputTokens:512,thinkingConfig:{thinkingBudget:0}}}:{model:c.embeddingModel,content:{parts}};
         const r=await fetchImpl(endpoint(c,kind),{method:'POST',headers,body:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(30000)});status=r.status;
         const data=await r.json();generationId=String(data.id||data.generationId||'').slice(0,200)||null;usage=data.usageMetadata||data.usage||{};
@@ -90,7 +90,8 @@ export function createVisualMemory(dataDir,{readThreads=async()=>({}),fetchImpl=
   async function start() {
     if(child&&startPromise)return startPromise;if(closed||Date.now()<restartAfter)throw Error('照片记忆服务暂不可用');
     const c=await config();if(!c.enabled)throw Error('照片记忆未启用');
-    const env={...process.env,LUMI_VISUAL_ROOT:join(root,'store'),LUMI_VISUAL_SPACE:hash(JSON.stringify([c.baseURL,c.protocol,c.embeddingModel])),LUMI_VISUAL_AUTO:c.autoInject?'1':'0'};
+    const safeEnv=Object.fromEntries(Object.entries(process.env).filter(([key])=>!/(KEY|TOKEN|PASSWORD|SECRET|AUTH|CREDENTIAL)/i.test(key)));
+    const env={...safeEnv,LUMI_VISUAL_ROOT:join(root,'store'),LUMI_VISUAL_SPACE:hash(JSON.stringify([c.baseURL,c.protocol,c.embeddingModel])),LUMI_VISUAL_AUTO:c.autoInject?'1':'0'};
     child=spawn(python,[bridgePath],{env,stdio:['pipe','pipe','pipe']});const processChild=child;
     startPromise=new Promise((resolve,reject)=>{
       const timeout=setTimeout(()=>reject(Error('照片记忆启动超时')),10000);
