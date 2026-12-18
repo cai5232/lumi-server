@@ -1,9 +1,9 @@
+import { validHarnessModelId } from './harness-model-id.js';
 import { fallbackHarnessModels } from './harness-models.js';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 
-const MODEL_ID = /^[a-zA-Z0-9_.:\/\[\]-]{1,160}$/;
 const ROUTE_ID = /^[a-z0-9][a-z0-9-]{0,23}:[a-z0-9]{1,8}$/;
 const EFFORTS = ['low', 'medium', 'high', 'max'];
 
@@ -63,7 +63,7 @@ export function createHarnessRoutes(path, config, env = process.env, catalog = {
       if (registry) await resolveRoute(routeId); // Unknown routes can never persist params.
       const clean = {};
       if (params.model !== undefined) {
-        if (params.model !== null && !MODEL_ID.test(String(params.model))) throw Object.assign(new Error('invalid_sdk_model'), { statusCode: 400 });
+        if (params.model !== null && !validHarnessModelId(String(params.model))) throw Object.assign(new Error('invalid_sdk_model'), { statusCode: 400 });
         clean.model = params.model || undefined;
       }
       if (params.effort !== undefined) {
@@ -113,7 +113,7 @@ export function createHarnessRoutes(path, config, env = process.env, catalog = {
     },
     async save(id, runtime, model, routeId) {
       if (model !== undefined && model !== null) {
-        if (!MODEL_ID.test(String(model))) throw Object.assign(new Error('invalid_sdk_model'), { statusCode: 400 });
+        if (!validHarnessModelId(String(model))) throw Object.assign(new Error('invalid_sdk_model'), { statusCode: 400 });
         // Manual model IDs are allowed by design; a configured per-route list
         // is a hint for the picker, not a whitelist.
       }

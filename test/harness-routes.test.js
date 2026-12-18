@@ -13,11 +13,11 @@ function fakeSDK(calls) {
     calls.push(args);
     return { close() {}, async *[Symbol.asyncIterator]() {
       const input = []; for await (const m of args.prompt) input.push(m); args.capturedInput = input;
-      yield { type: 'system', subtype: 'init', apiKeySource: 'ANTHROPIC_API_KEY', session_id: args.options.resume || 'session-' + calls.length };
+      yield { type: 'system', subtype: 'init', apiKeySource: 'ANTHROPIC_API_KEY', session_id: args.options.resume || '00000000-0000-4000-8000-' + String(calls.length).padStart(12, '0') };
       yield { type: 'stream_event', event: { type: 'message_start', message: { id: 'm', usage: { input_tokens: 10, cache_read_input_tokens: 100 } } } };
       yield { type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: '回复' } } };
       yield { type: 'assistant', message: { id: 'm', content: [{ type: 'text', text: '回复' }] } };
-      yield { type: 'result', session_id: args.options.resume || 'session-' + calls.length, subtype: 'success', stop_reason: 'end_turn', is_error: false, usage: { input_tokens: 10, cache_read_input_tokens: 100, output_tokens: 2 } };
+      yield { type: 'result', session_id: args.options.resume || '00000000-0000-4000-8000-' + String(calls.length).padStart(12, '0'), subtype: 'success', stop_reason: 'end_turn', is_error: false, usage: { input_tokens: 10, cache_read_input_tokens: 100, output_tokens: 2 } };
     } };
   } };
 }
@@ -117,8 +117,8 @@ test('switching provider, key and model mid-thread resumes the same SDK session 
     const zenmux = registry.resolve('zenmux:1');
     const second = await runtime.run(turn({ key: zenmux.key, baseURL: zenmux.baseURL, protocol: zenmux.protocol, model: 'moonshotai/kimi-k3', contextTokens: 262144, routeId: zenmux.routeId, providerId: 'zenmux', providerName: 'ZenMux', keyId: zenmux.keyId, keyName: zenmux.keyName }));
     assert.equal(second.diagnostic.mode, 'resume', 'same session continues across providers');
-    assert.equal(calls[1].options.resume, 'session-1');
-    assert.equal(second.diagnostic.sessionId, 'session-1');
+    assert.equal(calls[1].options.resume, '00000000-0000-4000-8000-000000000001');
+    assert.equal(second.diagnostic.sessionId, '00000000-0000-4000-8000-000000000001');
     assert.equal(second.diagnostic.definitionChanged, true);
     assert.equal(second.diagnostic.providerName, 'ZenMux');
     assert.equal(second.diagnostic.keyName, '主订阅');
@@ -131,14 +131,14 @@ test('switching provider, key and model mid-thread resumes the same SDK session 
     const backup = registry.resolve('zenmux:2');
     const third = await runtime.run(turn({ key: backup.key, baseURL: backup.baseURL, protocol: backup.protocol, model: 'moonshotai/kimi-k3', contextTokens: 262144, routeId: backup.routeId, providerId: 'zenmux', providerName: 'ZenMux', keyId: backup.keyId, keyName: backup.keyName }));
     assert.equal(third.diagnostic.mode, 'resume');
-    assert.equal(third.diagnostic.sessionId, 'session-1');
+    assert.equal(third.diagnostic.sessionId, '00000000-0000-4000-8000-000000000001');
     assert.equal(calls[2].options.env.ANTHROPIC_API_KEY, 'sk-zenmux-key-two');
     await runtime.finalize(third.receipt, 'checkpoint-3');
 
     // Switching back to the original Kimi route also resumes.
     const fourth = await runtime.run(turn(null));
     assert.equal(fourth.diagnostic.mode, 'resume');
-    assert.equal(fourth.diagnostic.sessionId, 'session-1');
+    assert.equal(fourth.diagnostic.sessionId, '00000000-0000-4000-8000-000000000001');
     assert.equal(calls.length, 4, 'one SDK invocation per turn, no hidden retries or new sessions');
   } finally { await rm(root, { recursive: true, force: true }); }
 });

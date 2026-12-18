@@ -1,3 +1,4 @@
+import { validHarnessModelId } from './harness-model-id.js';
 import {isAutomaticallyExcludedReply,markAutomaticReplyExclusions} from './automatic-reply-exclusions.js';
 import {createLightInteractions, createLightInteractionRoute, lightInteractionTools, executeLightInteraction, processLightInteractionJob} from './light-interactions.js';
 import { createHarnessModelCatalog, createRouteModelCatalog, harnessConfigForModel } from './harness-models.js';
@@ -6730,7 +6731,7 @@ const server = createServer(async (req, res) => {
             catch (error) { return send(res, error.statusCode || 400, { error: error.message, code: error.code }); }
           }
           if (input.sdkModel) {
-            if (!/^[a-zA-Z0-9_.:\/\[\]-]{1,160}$/.test(String(input.sdkModel))) return send(res, 400, { error: "invalid_sdk_model" });
+            if (!validHarnessModelId(String(input.sdkModel))) return send(res, 400, { error: "invalid_sdk_model" });
             const routeWindow = Number((await harnessRoutes.routeParams(resolved.routeId)).contextTokens) || resolved.contextTokens || kimiHarnessConfig.contextTokens;
             const target = Math.min(routeWindow, catalogForCustomProvider({ routeId: resolved.routeId, url: resolved.baseURL, key: resolved.key, protocol: resolved.protocol, routeModels: resolved.models, routeContextTokens: routeWindow }).info(input.sdkModel)?.contextTokens || routeWindow);
             const thread = (await readThreads())[id];

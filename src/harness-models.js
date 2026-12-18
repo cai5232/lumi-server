@@ -1,3 +1,4 @@
+import { validHarnessModelId } from './harness-model-id.js';
 // Official Kimi Code model metadata. The live catalog is authoritative; the
 // published catalog remains available if its read-only endpoint is unavailable.
 export const fallbackHarnessModels = [
@@ -66,7 +67,7 @@ export function createRouteModelCatalog(route, { fetcher = globalThis.fetch, now
         if (!response.ok) throw new Error('model_catalog_unavailable');
         const body = await response.json();
         const seen = new Set();
-        const next = (Array.isArray(body.data) ? body.data : []).filter(item => typeof item.id === 'string' && /^[a-zA-Z0-9_.:\/\[\]-]{1,160}$/.test(item.id) && !seen.has(item.id) && seen.add(item.id)).map(item => {
+        const next = (Array.isArray(body.data) ? body.data : []).filter(item => typeof item.id === 'string' && validHarnessModelId(item.id) && !seen.has(item.id) && seen.add(item.id)).map(item => {
           const known = fallbackHarnessModels.find(model => model.id === item.id);
           const contextTokens = Number(item.context_length || item.limit?.context || known?.contextTokens || route.contextTokens || 262144);
           return { id: item.id, name: known?.name || String(item.display_name || item.id).slice(0, 120), contextTokens: Number.isSafeInteger(contextTokens) && contextTokens >= 20000 && contextTokens <= 1048576 ? contextTokens : (known?.contextTokens || route.contextTokens || 262144), adjustableEffort: item.think_efforts?.support ?? known?.adjustableEffort ?? false };

@@ -1,3 +1,4 @@
+import { validHarnessModelId } from './harness-model-id.js';
 // Multi-provider API route registry for the CC Harness SDK.
 //
 // Routes are declared entirely through environment variables; adding a new
@@ -29,7 +30,6 @@
 
 const PROVIDER_ID = /^[a-z0-9][a-z0-9-]{0,23}$/;
 const ENV_ID = /^[A-Z0-9]{1,24}/;
-const MODEL_ID = /^[a-zA-Z0-9_.:\/\[\]-]{1,160}$/;
 const API_KEY_VALUE = /^\S{8,512}$/;
 
 function inferProtocol(baseURL) {
@@ -53,7 +53,7 @@ function validBaseURL(value) {
 function parseModels(value) {
   if (value === undefined) return null;
   const list = String(value).split(',').map(item => item.trim()).filter(Boolean);
-  for (const id of list) if (!MODEL_ID.test(id)) return null;
+  for (const id of list) if (!validHarnessModelId(id)) return null;
   return list.length ? [...new Set(list)] : null;
 }
 
