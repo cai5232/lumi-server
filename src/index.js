@@ -1,3 +1,4 @@
+import { createRevisionProjection, trackPendingOperation } from './revision-projection.js';
 import { validHarnessModelId } from './harness-model-id.js';
 import {isAutomaticallyExcludedReply,markAutomaticReplyExclusions} from './automatic-reply-exclusions.js';
 import {createLightInteractions, createLightInteractionRoute, lightInteractionTools, executeLightInteraction, processLightInteractionJob} from './light-interactions.js';
@@ -235,6 +236,18 @@ const worldBookStore = new WorldBookStore(join(dataDir, "world-books.json"));
 const mcpClientStore = new McpClientStore(join(dataDir, "mcp-clients.json"));
 const threadPath = join(dataDir, "threads.json");
 const chatHistoryReader = createChatHistoryReader(threadPath);
+const healthThreadReader = createRevisionProjection(threadPath, readThreads, threads => {
+  const thread = threads.default || { id: "default" };
+  return {
+    id: thread.id, chatRuntime: thread.chatRuntime, activity: thread.activity,
+    compactionCount: thread.compactionCount, compactedAt: thread.compactedAt,
+    hasSummary: Boolean(thread.contextSummary),
+    activeHistoryTokensEstimate: activeHistoryTokens(thread),
+    preservedTailTurns: preservedTailPolicyForThread(thread),
+    lastMeasuredInputTokens: thread.lastMeasuredInputTokens,
+    cacheLastChatContinuity: thread.cacheLastChatContinuity
+  };
+});
 const lightInteractions = createLightInteractions(dataDir);
 const interactionTurnThreads = new Map();
 const lightInteractionRoute = createLightInteractionRoute({store:lightInteractions,readThread:id=>chatHistoryReader.thread(id),authorized:pushRequestAuthorized,readBody:req=>limitedJSONBody(req,32768),send});
@@ -1488,6 +1501,7 @@ async function saveThreads(threads) {
     catch (error) { console.warn(`history index preparation failed: ${error.message}`); }
     await writeFile(temporaryPath, archiveJSON);
     await rename(temporaryPath, threadPath);
+    await healthThreadReader.publish(threads).catch(error => console.warn(`health projection refresh failed: ${error.message}`));
     // A separate read-only projection; failure cannot roll back the full archive.
     if (historySnapshot) await chatHistoryReader.publishSnapshot(historySnapshot).catch(error => console.warn(`history index refresh failed: ${error.message}`));
   });
@@ -1622,10 +1636,7 @@ async function persistChatThread(id, snapshot) {
     if(automaticExclusions.length) await kimiHarness.excludeMatchingReplies(id).catch(()=>console.warn("[context] native exclusion will retry before next request"));
     return all[id];
   });
-  chatPersistenceQueues.set(id, operation.finally(() => {
-    if (chatPersistenceQueues.get(id) === operation) chatPersistenceQueues.delete(id);
-  }));
-  return operation;
+  return trackPendingOperation(chatPersistenceQueues, id, operation);
 }
 
 async function readDiaries() {
@@ -5894,7 +5905,7 @@ const server = createServer(async (req, res) => {
       }
     }
     if (req.method === "GET" && url.pathname === "/health") {
-      const activeThread = (await readThreads()).default;
+      const activeThread = await healthThreadReader.get();
       return send(res, 200, {
       ok: true,
       requestLogVersion: "summary-details-no-images-v1",
@@ -5907,7 +5918,7 @@ const server = createServer(async (req, res) => {
       prompt: { enabled: promptCacheEnabled, model: process.env.LUMI_MODEL_NAME || "", explicitMode: /anthropic|claude/i.test(process.env.LUMI_MODEL_NAME || ""), strategy: "stable-history-v3-inline-compaction-dynamic-emotion-suffix-v1", emotionContext: "dynamic-user-suffix-v1", ttl: activeThread.chatRuntime === "kimi-harness" ? "provider_default_unverified" : cacheTTL, speechFallback: "full-visible-reply-v2", modelCalls: cacheStats.modelCalls, readTokens: cacheStats.cacheReadTokens, writeTokens: cacheStats.cacheWriteTokens, hitRate: cacheStats.cacheReadTokens + cacheStats.cacheWriteTokens > 0 ? Math.round(cacheStats.cacheReadTokens / (cacheStats.cacheReadTokens + cacheStats.cacheWriteTokens) * 10000) / 100 : null, lastUsage: cacheStats.lastUsage, lastRoute: (diagnostic => diagnostic ? { routeId: diagnostic.routeId || null, providerId: diagnostic.providerId || null, providerName: diagnostic.providerName || null, keyId: diagnostic.keyId || null, keyName: diagnostic.keyName || null, model: diagnostic.model || null, at: diagnostic.at || null } : null)(kimiHarness.diagnostic(activeThread.id)), lastChatContinuity: activeThread.cacheLastChatContinuity || null, keepalive: { enabled: keepaliveEnabled, intervalMs: keepaliveIntervalMs, maxIdleMs: keepaliveMaxIdleMs, attempts: keepaliveState.attempts, successes: keepaliveState.successes, readTokens: keepaliveState.readTokens, writeTokens: keepaliveState.writeTokens, lastReadTokens: keepaliveState.lastReadTokens, lastWriteTokens: keepaliveState.lastWriteTokens, lastAt: keepaliveState.lastAt, lastError: keepaliveState.lastError } },
         memory: { searches: cacheStats.memorySearches, hits: cacheStats.memoryCacheHits, results: cacheStats.memoryResults, lastError: cacheStats.memoryLastError, ttlMs: memoryCacheTTL }
       },
-      compaction: { count: activeThread.compactionCount || 0, lastAt: activeThread.compactedAt || null, hasSummary: Boolean(activeThread.contextSummary), activeHistoryTokensEstimate: activeHistoryTokens(activeThread), lastMeasuredInputTokens: activeThread.lastMeasuredInputTokens || 0, ...compressionSettings.snapshot, preservedTailTurns: preservedTailPolicyForThread(activeThread), lastRun: compactionDiagnostics.get(activeThread.id) || null, summaryModel: "selected_chat_model", triggerSource: "upstream_input_tokens" },
+      compaction: { count: activeThread.compactionCount || 0, lastAt: activeThread.compactedAt || null, hasSummary: activeThread.hasSummary, activeHistoryTokensEstimate: activeThread.activeHistoryTokensEstimate, lastMeasuredInputTokens: activeThread.lastMeasuredInputTokens || 0, ...compressionSettings.snapshot, preservedTailTurns: activeThread.preservedTailTurns, lastRun: compactionDiagnostics.get(activeThread.id) || null, summaryModel: "selected_chat_model", triggerSource: "upstream_input_tokens" },
       sleep: { delayMinutes: sleepDelayMinutes, durationHours: sleepHours },
       emotion: { enabled: true, scope: "shared_across_chats", drives: Object.keys(EMOTION_DRIVES), tickMinutes: EMOTION_TICK_MS / 60_000, reflectionMinutes: EMOTION_REFLECTION_MS / 60_000, reflectionThreshold: EMOTION_REFLECTION_THRESHOLD, pushThreshold: EMOTION_PUSH_THRESHOLD, quietHours: [emotionQuietStartHour, emotionQuietEndHour], activeTop: topEmotion(sharedEmotionState) }
       });
