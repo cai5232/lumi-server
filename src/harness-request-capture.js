@@ -2,6 +2,7 @@ import {createServer} from 'node:http';
 import {request as httpRequest} from 'node:http';
 import {request as httpsRequest} from 'node:https';
 import {modelRequestLogJSON} from './model-request-store.js';
+import {createNativeUsageCapture} from './harness-native-usage.js';
 import {anthropicErrorBody, anthropicToOpenAIRequest, estimateInputTokens, openAIToAnthropicResponse, pipeOpenAIStreamAsAnthropic} from './harness-openai-adapter.js';
 
 // The SDK owns prompt assembly. Capture at its HTTP boundary, then forward the
@@ -38,6 +39,13 @@ export async function openHarnessRequestCapture({baseURL,key,protocol='anthropic
       const started=Date.now();
       const outgoing=(upstream.protocol==='https:'?httpsRequest:httpRequest)(target,{method:req.method,headers},incoming=>{
         if(entry){entry.status=incoming.statusCode;entry.durationToHeadersMs=Date.now()-started;}
+        // Observe only uncompressed SSE accounting; never decode/rewrite the
+        // forwarded response or retain generated text in diagnostic metadata.
+        if (entry && /text\/event-stream/i.test(incoming.headers['content-type'] || '') && !incoming.headers['content-encoding']) {
+          const meter = createNativeUsageCapture(entry);
+          incoming.on('data', chunk => meter.data(chunk));
+          incoming.on('end', () => meter.end());
+        }
         res.writeHead(incoming.statusCode,incoming.headers);incoming.pipe(res);
         incoming.on('error',()=>res.destroy());
       });
