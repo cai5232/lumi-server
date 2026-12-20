@@ -240,6 +240,8 @@ const healthThreadReader = createRevisionProjection(threadPath, readThreads, thr
   const thread = threads.default || { id: "default" };
   return {
     id: thread.id, chatRuntime: thread.chatRuntime, activity: thread.activity,
+    threadIDs: Object.values(threads).map(item => item.id),
+    activityModes: Object.fromEntries(Object.values(threads).map(item => [item.id, item.activity?.mode])),
     compactionCount: thread.compactionCount, compactedAt: thread.compactedAt,
     hasSummary: Boolean(thread.contextSummary),
     activeHistoryTokensEstimate: activeHistoryTokens(thread),
@@ -1091,12 +1093,9 @@ function pulseDrives() {
 
 async function sampleLumiPulse() {
   try {
-    const threads = await readFile(threadPath, "utf8").then(JSON.parse, error => {
-      if (error.code === "ENOENT") return {};
-      throw error;
-    });
-    const thread = threads[proactiveSettings.threadId] || threads.default;
-    await pulseStore.tick({ sleeping: thread?.activity?.mode === "sleeping", drives: pulseDrives() });
+    const status = await healthThreadReader.get();
+    const mode = status.activityModes[proactiveSettings.threadId] ?? status.activity?.mode;
+    await pulseStore.tick({ sleeping: mode === "sleeping", drives: pulseDrives() });
   } catch (error) {
     console.warn(`Lumi pulse sample unavailable: ${error.message}`);
   } finally {
@@ -1141,7 +1140,7 @@ async function runBackgroundPulse() {
   backgroundPulseInFlight = true;
   try {
   await runDueLightInteractionReplies();
-  const threads = await readThreads();
+  const { threadIDs } = await healthThreadReader.get();
   const now = Date.now();
   proactiveDiagnostics.lastCheckAt = new Date(now).toISOString();
   proactiveDiagnostics.checks += 1;
@@ -1155,8 +1154,7 @@ async function runBackgroundPulse() {
   // Emotion is request-driven. The background pulse must not generate new emotion changes while idle.
   let emotionChanged = false;
   changed ||= emotionChanged;
-  for (const cachedThread of Object.values(threads)) {
-    const threadId = cachedThread.id;
+  for (const threadId of threadIDs) {
     if (activeChatThreads.has(threadId) || pendingForegroundChats.has(threadId) || foregroundCalls.has(threadId)) continue;
     activeChatThreads.add(threadId);
     sentinelGenerationControllers.set(threadId, new AbortController());
@@ -1165,7 +1163,8 @@ async function runBackgroundPulse() {
     let wakeHarnessReceipt;
     let wakeCompactionRoute;
     try {
-    thread = (await readThreads())[threadId] || cachedThread;
+    thread = (await readThreads())[threadId];
+    if (!thread) continue;
     if (sentinelGenerationControllers.get(threadId)?.signal.aborted) continue;
     // Between spoken turns there is no request lock, but the phone is still in use.
     if (thread.calls?.some(call => call.nativeAudio && call.state === "active" &&
