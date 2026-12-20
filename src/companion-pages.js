@@ -5,7 +5,7 @@ const definitions = {
   'night-ferry': { origin: 'http://lumi-night-ferry:3210', tokenKey: 'LUMI_NIGHT_FERRY_MCP_TOKEN', entry: '' },
   kitchenette: { origin: 'http://lumi-kitchenette:8765', tokenKey: 'LUMI_KITCHENETTE_MCP_TOKEN', entry: 'page/' },
 };
-export function createCompanionPages({ authorized, env = process.env, fetchImpl = fetch, now = Date.now }) {
+export function createCompanionPages({ authorized, env = process.env, fetchImpl = fetch, now = Date.now, localHandlers = {} }) {
   const secret = randomBytes(32);
   const sign = (id, value) => createHmac('sha256', secret).update(id + ':' + value).digest('base64url');
   const valid = (id, value) => {
@@ -16,10 +16,11 @@ export function createCompanionPages({ authorized, env = process.env, fetchImpl 
   };
   return async (req, res, url) => {
     const match = url.pathname.match(/^\/v1\/companions\/([^/]+)\/(.*)$/);
-    if (!match || !definitions[match[1]]) { res.writeHead(404); res.end(); return; }
-    const [, id, relative] = match, definition = definitions[id], prefix = `/v1/companions/${id}/`;
+    if (!match || (!Object.hasOwn(definitions,match[1]) && !Object.hasOwn(localHandlers,match[1]))) { res.writeHead(404); res.end(); return; }
+    const [, id, relative] = match, local = Object.hasOwn(localHandlers,id) ? localHandlers[id] : null;
+    const definition = definitions[id] || {entry:''}, prefix = `/v1/companions/${id}/`;
     const reply = (status, data) => { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(data)); };
-    if (!env[definition.tokenKey]) return reply(503, { error: 'companion_unavailable' });
+    if (!local && !env[definition.tokenKey]) return reply(503, { error: 'companion_unavailable' });
     if (relative === 'session') {
       if (req.method !== 'POST' || !authorized(req)) return reply(401, { error: 'unauthorized' });
       const value = String(now() + 2 * 60 * 60_000) + '.' + randomBytes(24).toString('base64url');
@@ -31,6 +32,7 @@ export function createCompanionPages({ authorized, env = process.env, fetchImpl 
     if (!['GET','HEAD','POST','PUT','PATCH','DELETE'].includes(req.method)) return reply(405, { error: 'method_not_allowed' });
     if (req.headers.origin && req.headers.origin !== new URL(env.LUMI_PUBLIC_BASE_URL || 'https://' + url.host).origin) return reply(403, { error: 'origin_not_allowed' });
     if (relative === 'mcp' || relative.startsWith('mcp/')) return reply(404, { error: 'not_found' });
+    if (local) return local(req, res, url, {relative});
     const target = new URL('/' + relative + url.search, definition.origin);
     if (target.origin !== definition.origin) return reply(400, { error: 'invalid_path' });
     let body;

@@ -1,0 +1,18 @@
+*{box-sizing:border-box}body{background:radial-gradient(ellipse at top,#47312a,#151115 75%) fixed;color:#fff1da;font:15px/1.65 system-ui;margin:0}
+main{width:min(1080px,96%);margin:auto;padding:18px 0 36px}header,article{padding:12px 20px}header{display:flex;align-items:center;justify-content:space-between;flex-direction:row-reverse}
+small{color:#eac492;letter-spacing:.13em;font-size:11px}h1,h2,p{margin:0}h1{font-size:22px}h2{font-size:18px}p{white-space:pre-line;color:#ead7c3}
+.pan{overflow:auto;border-radius:20px 20px 0 0;scrollbar-width:thin}#scene{position:relative;aspect-ratio:3/2;background:center/cover url(assets/room.webp);overflow:hidden;isolation:isolate}
+article{background:#372621;border-radius:0 0 20px 20px;padding-bottom:18px}
+button,a{font:inherit;color:inherit;cursor:pointer;border:none;background:none;padding:0}button:focus-visible{outline:2px solid gold}
+#scene>*{position:absolute;transform:translate(-50%,-100%);filter:drop-shadow(1px 5px 4px #1c090875)}
+#scene img{display:block;width:100%;height:100%}#scene button:hover{filter:drop-shadow(0 0 6px #ffe1a7)}
+#agent{width:13%;z-index:999;transition:left .5s,top .5s}.mascot-art{display:block;width:100%}[hidden]{display:none!important}
+nav{display:flex;gap:6px;margin:15px auto;justify-content:center;flex-wrap:wrap}nav button,a{border-radius:12px;background:#ffffff0e;padding:8px 12px;text-decoration:none;font-size:13px}button:disabled{opacity:.52;cursor:default}
+[aria-current=true],a:hover{background:#fbe6cd;color:#40291b}
+dialog{width:min(90%,420px);background:#fff5e7;color:#3c2723;border:none;border-radius:24px;padding:28px}dialog p{color:inherit;margin-top:12px}dialog button{float:right;font-size:22px}dialog::backdrop{background:#140d10a6;backdrop-filter:blur(4px)}
+@media(max-width:680px){#scene{width:max(100%,150vw)}header{padding:8px}h1{font-size:18px}small{font-size:10px}nav button{padding:7px 5px}nav{gap:3px}.pan+article:before{content:'左右滑动 ↔';float:right;color:#dec2ab;font-size:12px}}
+@media(prefers-reduced-motion:reduce){#agent{transition:none}}
+.music{display:flex;align-items:center;gap:12px;padding:10px 12px;margin-bottom:12px;border-radius:17px;background:#362821}
+.music div{flex:1}.music b,.music small{display:block;font-size:13px}.music small{font-size:11px;letter-spacing:.03em}
+.music button{border-radius:24px;padding:7px 12px;font-size:13px;background:#ffffff12}
+.music .listen{background:#f4d9af;color:#382317}.tracks{margin:8px 0 14px}

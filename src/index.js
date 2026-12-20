@@ -12,6 +12,7 @@ import { createEventideStore, eventideTools } from './eventide.js';
 import {createPostcards,postcardTools} from './postcards.js';
 import {createMemeRadar,memeRadarTools} from './meme-radar.js';
 import { createDreamvault, dreamvaultTools, createDreamvaultRoutes } from './dreamvault.js';
+import { createWinterRoom, winterRoomTools, createWinterRoomPage } from './winter-room.js';
 import { visibleResponse } from './visible-response.js';
 import { buildTagActionInstruction, parseTagActions, tagActionWhitelist } from './action-tags.js';
 import { prepareCleanCompaction, cleanSummaryMessages, failureContextResetAt, createManualCompactionJobs } from './manual-context-compaction.js';
@@ -241,6 +242,7 @@ const manualCompactionJobs = createManualCompactionJobs(join(dataDir, "manual-co
 const emotionStatePath = join(dataDir, "emotion-state.json");
 const pulseStore = createPulseStore(join(dataDir, "pulse-state.json"));
 const eventideStore = createEventideStore(join(dataDir, "eventide-state.json"));
+const winterRoom = createWinterRoom(join(dataDir, "winter-room", "plans.json"));
 const dreamvault = createDreamvault(join(dataDir, "dreamvault", "journal.json"));
 const dreamvaultRoutes = createDreamvaultRoutes({ store: dreamvault, authorized: pushRequestAuthorized, readBody: req => limitedJSONBody(req, 32768) });
 const icloudCalendar = createIcloudCalendar({ dataDir });
@@ -2510,6 +2512,12 @@ async function callModel({ messages, harnessContext = null, maxOutputTokens, use
       }
     }
   }
+  if (mcpThreadId && !singleAttempt && winterRoom.enabled) {
+    for (const tool of winterRoomTools) {
+      mcpToolMap.set(tool.name, {tool, winterRoom: true, allowWrite: true, execute: args => winterRoom.execute(mcpThreadId, args)});
+      mcpTools.push({type: "function", function: {name: tool.name, description: tool.description, parameters: tool.inputSchema}});
+    }
+  }
   if (mcpThreadId && !singleAttempt && dreamvault.enabled) {
     for (const tool of dreamvaultTools) {
       mcpToolMap.set(tool.name, { tool, dreamvault: true, allowWrite: true, execute: args => dreamvault.execute(mcpThreadId, args) });
@@ -2633,7 +2641,7 @@ async function callModel({ messages, harnessContext = null, maxOutputTokens, use
     if (tagActionOut) tagActionOut.executors = new Map(tagActionDocs.map(doc => [doc.name, mcpToolMap.get(doc.name).execute]));
   }
   const anthropicLocalTools = nativeAnthropic && mcpRound < 4
-    ? mcpTools.filter(({ function: tool }) => nativeKimiCache || customProvider?.apiFormat === "anthropic" || mcpToolMap.get(tool.name)?.server?.id === ENGAWA_SERVER_ID || mcpToolMap.get(tool.name)?.engawaPhoto || mcpToolMap.get(tool.name)?.chibi || mcpToolMap.get(tool.name)?.hereabouts || mcpToolMap.get(tool.name)?.eventide || mcpToolMap.get(tool.name)?.postcards || mcpToolMap.get(tool.name)?.memeRadar || mcpToolMap.get(tool.name)?.dreamvault || mcpToolMap.get(tool.name)?.icloudCalendar || mcpToolMap.get(tool.name)?.tool?.name === "surf_web_and_save" || mcpToolMap.get(tool.name)?.visualMemory || mcpToolMap.get(tool.name)?.appControlTool || mcpToolMap.get(tool.name)?.lubdubTool || mcpToolMap.get(tool.name)?.lightInteractionTool || mcpToolMap.get(tool.name)?.friendCircleTool || mcpToolMap.get(tool.name)?.nativeAlarmTool)
+    ? mcpTools.filter(({ function: tool }) => nativeKimiCache || customProvider?.apiFormat === "anthropic" || mcpToolMap.get(tool.name)?.server?.id === ENGAWA_SERVER_ID || mcpToolMap.get(tool.name)?.engawaPhoto || mcpToolMap.get(tool.name)?.chibi || mcpToolMap.get(tool.name)?.hereabouts || mcpToolMap.get(tool.name)?.eventide || mcpToolMap.get(tool.name)?.postcards || mcpToolMap.get(tool.name)?.memeRadar || mcpToolMap.get(tool.name)?.dreamvault || mcpToolMap.get(tool.name)?.winterRoom || mcpToolMap.get(tool.name)?.icloudCalendar || mcpToolMap.get(tool.name)?.tool?.name === "surf_web_and_save" || mcpToolMap.get(tool.name)?.visualMemory || mcpToolMap.get(tool.name)?.appControlTool || mcpToolMap.get(tool.name)?.lubdubTool || mcpToolMap.get(tool.name)?.lightInteractionTool || mcpToolMap.get(tool.name)?.friendCircleTool || mcpToolMap.get(tool.name)?.nativeAlarmTool)
       .map(({ function: tool }) => ({ name: tool.name, description: tool.description, input_schema: tool.parameters }))
     : [];
   if (isHarness) {
@@ -4917,7 +4925,7 @@ async function executeLubdubTool(name, args, { signal } = {}) {
   return { ...metadata, content: result.content, replies: (result.replies || []).slice(-4) };
 }
 
-const companionPages = createCompanionPages({ authorized: pushRequestAuthorized });
+const companionPages = createCompanionPages({ authorized: pushRequestAuthorized, localHandlers: {"winter-room": createWinterRoomPage(winterRoom)} });
 
 async function proxyLubdub(req, res, url) {
   res.setHeader("cache-control", "no-store");
