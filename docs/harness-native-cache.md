@@ -22,7 +22,14 @@ isolated temporary workspace, synthetic ~14k-token context, identical Session
 on resume, requested 1h cache markers present. Reported ordinary input was
 14591 on the initial call and 500 on the resumed call. The relay omitted the
 cache-read field, so those deltas are NOT asserted to be a measured cache hit
-count or a confirmed billing discount. No private chat was sent by these tests.
+count or a confirmed billing discount. No private chat was sent by these tests. A second isolated test recalled a
+prior-turn synthetic label correctly; its system stayed 55,697 characters and
+messages grew from 2 to 4 while ordinary input dropped from 14,609 to 468.
+The provider's documented /v1/usage Key endpoint subsequently confirmed
+aggregate cache_read_tokens during the native tests. This is provider-side
+accounting evidence, not a measured per-call hit count or proof that an entire
+production conversation hit.
+The native SSE omission is a separate provider-accounting limitation.
 
 Google's current docs say Gemini 4 supports implicit caching only; cache hits
 are opportunistic, with no guaranteed retention window or savings. Forwarding
