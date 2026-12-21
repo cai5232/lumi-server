@@ -1,3 +1,4 @@
+import { planMemoryRecall, selectMemoryAdditions } from './memory-recall-policy.js';
 import { memoryHighlightsForInput } from './memory-highlights.js';
 import { createRevisionProjection, trackPendingOperation } from './revision-projection.js';
 import { validHarnessModelId } from './harness-model-id.js';
@@ -3617,17 +3618,16 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
   const proactiveRawContext = proactive
     ? activeHistory.filter((message) => message.role === "user" || message.role === "assistant").slice(-16).map((message) => message.content).join("\n")
     : "";
-  const recentMemoryContext = activeHistory.filter((message) => message.role === "user" || message.role === "assistant").slice(-12).map((message) => hasCompactedContext ? message.content : historicalModelContent(message.modelContent || message.content, message.toolCalls) || message.content).filter(Boolean).join("\n");
-  // A focused query is far more accurate for Nocturne's lexical matching.
-  // For vague follow-ups, include only a short recent user-turn clue.
-  const primaryMemoryQuery = String(input || "").trim();
-  const vagueMemoryQuery = primaryMemoryQuery.length < 12 ||
-    /^(?:那个|这个|上次|之前|后来|然后|还有|继续|它|他|她|呢|怎么样|记得)/.test(primaryMemoryQuery);
-  const lastUserMemoryHint = vagueMemoryQuery
-    ? activeHistory.filter(message => message.role === "user")
-        .slice(-3).map(message => String(message.content || "").slice(0, 160)).join(" ")
-    : "";
-  const memoryRecallQuery = [primaryMemoryQuery, lastUserMemoryHint].filter(Boolean).join(" ").slice(0, 800);
+  // Search user words, not appended calendar/widget/perception instructions.
+  // Wake requests retain their existing query; ordinary chat uses the raw message.
+  const recallPlan = planMemoryRecall({
+    latest: proactive ? input : (incomingUserMessage?.content ?? worldBookInput ?? input),
+    history: activeHistory,
+    currentMessageId: incomingUserMessage?.id,
+    proactive
+  });
+  const memoryRecallQuery = recallPlan.query;
+  const vagueMemoryQuery = recallPlan.followUp;
   // Callback DLC 联想召回与原来的字面检索并行：最多额外产出一条带原文出处的
   // 旧事证据块；有自己的超时，任何失败都降级为普通聊天（fail-open）。
   const assocLatestText = String(worldBookInput || input || "").trim();
@@ -3645,10 +3645,10 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
       recallIntent: vagueMemoryQuery || assocRecallIntent(assocLatestText)
     })
     : Promise.resolve(null);
-  const memories = await memoriesPromise;
+  const recalledMemories = await memoriesPromise;
   const assocResult = await assocPromise;
   const assocItem = assocResult && assocResult.item ? assocResult.item : null;
-  const assocBlock = assocItem ? renderAssocContext(assocItem, memories) : "";
+  const assocBlock = assocItem ? renderAssocContext(assocItem, recalledMemories) : "";
   // The model should see the user's local clock, not an ISO/UTC timestamp
   // ending in `Z`. Keep the zone explicit so relative dates are unambiguous.
   const timestamp = new Intl.DateTimeFormat("zh-CN", {
@@ -3661,9 +3661,6 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
     second: "2-digit",
     hourCycle: "h23"
   }).format(new Date()).replace(/\//g, "-");
-  const retrieved = memories.length
-    ? `<core_memories source="memory_core" retrieved_at="${timestamp}">\n${memories.map((memory) => `- ${memory}`).join("\n")}\n</core_memories>`
-    : "";
   const relevantMessages = modelChatMessages(thread);
   const pendingSleepIDs = new Set(sleepInbox(thread).map(message => message.id));
   const historicalImages = new Map(await Promise.all(relevantMessages
@@ -3761,6 +3758,12 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
       history.push({ ...message });
     }
   }
+  // Only suppress a complete original actually present in the model-facing
+  // history. Never edit prior turns, summaries, or the SDK session to dedupe.
+  const memories = selectMemoryAdditions(recalledMemories, history);
+  const retrieved = memories.length
+    ? `<core_memories source="memory_core" retrieved_at="${timestamp}">\n${memories.map(memory => `- ${memory}`).join("\n")}\n</core_memories>`
+    : "";
   const emojiMoods = Object.entries(emojiCatalog || {}).filter(([mood, values]) => typeof mood === "string" && mood.trim() && Array.isArray(values) && values.some((value) => typeof value === "string" && value.trim())).map(([mood]) => mood).slice(0, 40);
   const activity = ensureActivity(thread);
   const proactiveConfig = proactiveSettings.threadId === thread.id ? proactiveSettings : ensureProactive(thread);
