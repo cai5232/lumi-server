@@ -1,3 +1,5 @@
+import { visualSourceMessage } from './visual-memory-source.js';
+export { visualSourceMessage } from './visual-memory-source.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile, mkdir, writeFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -15,14 +17,8 @@ export function visualParts(parts) {
   const text = (Array.isArray(parts) ? parts : typeof parts==='string'?[{type:'text',text:parts}]:[]).filter(p=>p.type==='text'&&typeof p.text==='string').map(p=>p.text).join('\n');
   return { text, images:imageParts(parts).map(p=>`data:${p.mimeType};base64,${p.data}`) };
 }
-export function visualSourceMessage(thread, message, attachments=[]) {
-  const index=thread.messages?.findIndex(m=>m.id===message.id)??-1;
-  const excluded=new Set(thread.contextExcludedMessageIDs||[]);
-  const active=!excluded.has(message.id)&&!message.contextExcluded&&!(message.role==='user'&&message.modelImageIDs?.length&&thread.contextVisualsExcludedBefore&&Date.parse(message.createdAt)<=Date.parse(thread.contextVisualsExcludedBefore));
-  return {active,message:{id:message.id,conversation_id:thread.id,channel_id:'main',created_at:message.createdAt,text:message.content||'',attachments,parent_id:index>0?thread.messages[index-1].id:null,role:message.role,ordinary:!message.proactive,proactive:message.proactive===true,archived:false,listable:active}};
-}
 
-export function createVisualMemory(dataDir,{readThreads=async()=>({}),fetchImpl=fetch,python=process.env.LUMI_VISUAL_PYTHON||'python',bridgePath=fileURLToPath(new URL('./visual-memory-bridge.py',import.meta.url))}={}) {
+export function createVisualMemory(dataDir,{readThreads=async()=>({}),readSource=null,fetchImpl=fetch,python=process.env.LUMI_VISUAL_PYTHON||'python',bridgePath=fileURLToPath(new URL('./visual-memory-bridge.py',import.meta.url))}={}) {
   const root=join(dataDir,'visual-memory'); let queue=Promise.resolve(), child=null, startPromise=null, restartAfter=0, closed=false;
   const pending=new Map(), transient=new Map(), calls=new Map();
   const read=async(name,fallback)=>{try{return JSON.parse(await readFile(join(root,name),'utf8'));}catch(e){if(e.code==='ENOENT')return fallback;throw e;}};
@@ -53,11 +49,29 @@ export function createVisualMemory(dataDir,{readThreads=async()=>({}),fetchImpl=
     if(url.username||url.password||url.search||url.hash)throw Error('地址不可包含认证信息或查询参数');
     url.pathname=url.pathname.replace(/\/+$/,'')+(kind==='caption'?'/chat/completions':'/embeddings');return url.toString();
   }
-  async function provider(params,force=false) {
+  async function provider(input,force=false) {
+    const {cacheOnly=false,...params}=input;
     const c=await config();if(!c.enabled&&!force)throw Error('visual_memory_disabled');
-    const key=hash(JSON.stringify([c.baseURL,c.apiKey,c.protocol,c.embeddingModel,c.captionModel,params]));
-    const cached=await read('provider-'+key+'.json',null);
-    if(cached?.ok)return cached.value;if(cached?.retryAfter>Date.now()&&!force)throw Error('visual_request_cooling_down');
+    // Caption-model changes must never invalidate an unchanged image vector.
+    const model=params.kind==='caption'?c.captionModel:c.embeddingModel;
+    const key=hash(JSON.stringify([c.baseURL,c.apiKey,c.protocol,model,params.kind==='caption'?CAPTION:'',params]));
+    let cached=await read('provider-'+key+'.json',null);
+    if(!cached?.ok){
+      const captionModels=params.kind==='caption'&&!cacheOnly?[c.captionModel]:[...new Set([c.captionModel,...(await read('usage.json',[])).filter(r=>r.kind==='caption').map(r=>r.model)])].slice(0,24);
+      for(const captionModel of captionModels){
+        const oldKey=hash(JSON.stringify([c.baseURL,c.apiKey,c.protocol,c.embeddingModel,captionModel,params]));
+        const old=await read('provider-'+oldKey+'.json',null);
+        if(old?.ok){cached=old;
+          // Repair may reuse an earlier objective caption, just as the SQLite
+          // image index already does. Do not label it as the new caption model.
+          if(params.kind!=='caption'||captionModel===c.captionModel)await atomic('provider-'+key+'.json',old);
+          break;}
+
+      }
+    }
+    if(cached?.ok)return cached.value;
+    if(cacheOnly)throw Error('visual_cached_result_unavailable');
+    if(cached?.retryAfter>Date.now()&&!force)throw Error('visual_request_cooling_down');
     if(calls.has(key))return calls.get(key);
     const task=(async()=>{
       const kind=params.kind, started=Date.now(), id=randomUUID(), day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
@@ -83,7 +97,9 @@ export function createVisualMemory(dataDir,{readThreads=async()=>({}),fetchImpl=
     })();calls.set(key,task);try{return await task;}finally{calls.delete(key);}
   }
   async function source(id,reply=false) {
-    const threads=await readThreads(),bindings=await read('bindings.json',{});
+    const bindings=await read('bindings.json',{});
+    if(readSource){const row=await readSource(id,{reply});if(row){row.message.attachments=bindings[row.message.id]?.attachments||[];return row;}return reply?null:transient.get(id)||null;}
+    const threads=await readThreads();
     for(const thread of Object.values(threads)) {let m=thread.messages?.find(m=>m.id===id);if(m&&reply){const i=thread.messages.indexOf(m);m=thread.messages.slice(i+1).find(m=>m.role==='user'||m.role==='assistant');if(m?.role!=='assistant')return null;}if(m)return visualSourceMessage(thread,m,bindings[m.id]?.attachments||[]);}
     return transient.get(id)||null;
   }
@@ -120,9 +136,23 @@ export function createVisualMemory(dataDir,{readThreads=async()=>({}),fetchImpl=
   }
   return {
     settings:async()=>publicConfig(await config()),save,
-    async prepare(thread,message,images=[]) {
-      if(!(await config()).enabled||!message||message.role!=='user')return {text:'',images:[]};
-      try{const row=await register(thread,message,images);if(!row.active)return {text:'',images:[]};return visualParts((await rpc('context',{message:row.message,exclude_ids:thread.contextExcludedMessageIDs||[]},2500)).parts);}catch{return {text:'',images:[]};}
+    async begin(thread,message,images=[]) {
+      if(!(await config()).enabled||!message||message.role!=='user')return null;
+      try{const row=await register(thread,message,images);if(!row.active)return null;return await rpc('begin',{message:row.message,exclude_ids:thread.contextExcludedMessageIDs||[]},5000);}catch{return null;}
+    },
+    async finish(ticket) {
+      try{const turn=await ticket;if(!turn?.token)return {text:'',images:[]};return visualParts((await rpc('finish',{token:turn.token},5500)).parts);}catch{return {text:'',images:[]};}
+    },
+    async prepare(thread,message,images=[]) {return this.finish(this.begin(thread,message,images));},
+    async verifyCached({threadId='default',query=''}) {
+      const result=visualParts((await rpc('verify_cached',{threadId:String(threadId).slice(0,180),query:String(query).slice(0,1000)},6000)).parts);
+      return {hasEvidence:Boolean(result.text),textCharacters:result.text.length,imageCount:result.images.length,paidRequestsAllowed:false};
+    },
+    async repairCached(ids) {
+      if(!Array.isArray(ids)||!ids.length||ids.length>100||ids.some(id=>typeof id!=='string'||id.length>180))throw Error('一次只修复1–100条已登记消息');
+      const bindings=await read('bindings.json',{});
+      if(ids.some(id=>!bindings[id]))throw Error('只能修复此前已经登记的照片或补充消息');
+      return rpc('repair_cached',{ids:[...new Set(ids)]},120000);
     },
     async record(thread,message) {if(!(await config()).enabled)return;try{const row=await register(thread,message);await rpc('record',{message:row.message});}catch{}},
     async recall(thread,args) {

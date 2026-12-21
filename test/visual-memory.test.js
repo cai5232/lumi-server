@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp,rm,readFile } from 'node:fs/promises';
+import { mkdtemp,rm,readFile,writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { randomUUID,createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { createVisualMemory,visualSourceMessage,visualParts } from '../src/visual-memory.js';
 import { TOOL_IMAGES,sdkToolResponse } from '../src/tool-media.js';
 const python=process.env.LUMI_TEST_VISUAL_PYTHON;
@@ -37,4 +38,45 @@ test('worker startup failure disables the feature rather than reporting an enabl
  const dir=await mkdtemp(join(tmpdir(),'lumi-visual-missing-python-'));const vm=createVisualMemory(dir,{python:join(dir,'missing-interpreter')});
  t.after(async()=>{await vm.close();await rm(dir,{recursive:true,force:true});});
  await assert.rejects(vm.save(config),/启动失败|停止/);assert.equal((await vm.settings()).enabled,false);
+});
+
+test('cached-only repair cannot call providers; older caption-model keys still reuse the same image vector', {skip:!python}, async t=>{
+ const {vm,requests,dir}=await setup(t);await vm.save(config);
+ await assert.rejects(vm._provider({kind:'text_embedding',text:'uncached',cacheOnly:true}),/cached_result_unavailable/);
+ assert.equal(requests.length,0);
+ const params={kind:'image_embedding',data:'synthetic-only',mime:'image/png'};
+ const legacyCaption='old-caption';
+ const oldKey=createHash('sha256').update(JSON.stringify([config.baseURL,config.apiKey,config.protocol,config.embeddingModel,legacyCaption,params])).digest('hex');
+ await writeFile(join(dir,'visual-memory','usage.json'),JSON.stringify([{kind:'caption',model:legacyCaption,status:'ok'}]));
+ await writeFile(join(dir,'visual-memory','provider-'+oldKey+'.json'),JSON.stringify({ok:true,value:[1,.1,.2]}));
+ assert.deepEqual(await vm._provider({...params,cacheOnly:true}),[1,.1,.2]);
+ const captionParams={...params,kind:'caption'};
+ const captionKey=createHash('sha256').update(JSON.stringify([config.baseURL,config.apiKey,config.protocol,config.embeddingModel,legacyCaption,captionParams])).digest('hex');
+ await writeFile(join(dir,'visual-memory','provider-'+captionKey+'.json'),JSON.stringify({ok:true,value:'已经保存的客观描述原文'}));
+ assert.equal(await vm._provider({...captionParams,cacheOnly:true}),'已经保存的客观描述原文');
+ assert.equal(requests.length,0,'No vector recomputation on caption-model change');
+ assert.equal(JSON.parse(await readFile(join(dir,'visual-memory','usage.json'))).length,1);
+});
+
+test('split recall dispatches old photo evidence and cached repair restores a lost sharing event with zero provider calls', {skip:!python,timeout:30000},async t=>{
+ const {vm,threads,requests,dir}=await setup(t);await vm.save(config);
+ const user={id:randomUUID(),role:'user',content:'红色杯子，这是原话\n🐈',createdAt:new Date(Date.now()-2000).toISOString()};threads.default.messages.push(user);
+ await vm.prepare(threads.default,user,[image]);await vm._rpc('drain');
+ const query={id:randomUUID(),role:'user',content:'请给我看看之前那张红色杯子照片，保留原话',createdAt:new Date().toISOString()};threads.default.messages.push(query);
+ const ticket=vm.begin(threads.default,query);
+ await new Promise(r=>setTimeout(r,40)); // normal chat preparation runs concurrently
+ const extra=await vm.finish(ticket);
+ assert.ok(extra.text.includes(user.id),JSON.stringify(extra));
+ assert.ok(extra.images.length>0,'The primary model receives the original image evidence');
+ const before=requests.length;
+ const proof=await vm.verifyCached({threadId:'default',query:'请给我看看之前那张红色杯子照片'});
+ assert.equal(proof.hasEvidence,true);assert.ok(proof.imageCount>0);assert.equal(requests.length,before);
+ const sql="import sqlite3,sys;d=sqlite3.connect(sys.argv[1]);d.execute('DELETE FROM attachments WHERE message_id=?',(sys.argv[2],));d.execute('DELETE FROM events WHERE message_id=?',(sys.argv[2],));d.commit()";
+ execFileSync(python,['-c',sql,join(dir,'visual-memory','store','visual_memory.sqlite'),user.id]);
+ const repair=await vm.repairCached([user.id]);
+ assert.deepEqual(repair.repaired,[user.id]);assert.equal(repair.paidRequestsAllowed,false);
+ assert.equal(requests.length,before,'Repair must not start paid analysis');
+ assert.equal((await vm.status()).index.events,1);
+ assert.equal(threads.default.messages[0].content,user.content);
+ await assert.rejects(vm.repairCached(['never-admitted']),/此前已经登记/);
 });

@@ -36,3 +36,31 @@ test('read-only history index keeps exact public payload, paging, isolation, res
     assert.equal((await createChatHistoryReader(source).page('default',{limit:1})).messages[0].id,'new');
   } finally { await rm(dir,{recursive:true,force:true}); }
 });
+
+test('photo sources reuse the small read model, preserve exact originals and recheck current exclusions', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'lumi-photo-source-'));
+  const source = join(dir, 'threads.json');
+  const user={id:'u',role:'user',content:'照片原话\n🐈',createdAt:'2026-12-21T00:00:00Z',modelImageIDs:['private-image-id']};
+  const reply={id:'a',role:'assistant',content:'<response>助手原文</response>',createdAt:'2026-12-21T00:00:01Z'};
+  const threads={default:{id:'default',messages:[user,reply],contextExcludedMessageIDs:[]}};
+  try {
+    await writeFile(source,JSON.stringify(threads));
+    const reader=createChatHistoryReader(source);
+    const rows=await Promise.all(Array.from({length:40},()=>reader.visualSource('u')));
+    assert.equal(rows[0].message.text,user.content);
+    assert.equal((await reader.visualSource('u',{reply:true})).message.text,reply.content);
+    rows[0].message.text='unsaved mutation';
+    assert.equal((await reader.visualSource('u')).message.text,user.content);
+    assert.equal((await reader.page('default'))._visualSources,undefined);
+    assert.equal((await reader.page('default')).messages[0].modelImageIDs,undefined);
+    threads.default.contextExcludedMessageIDs=['u'];
+    await writeFile(source+'.tmp',JSON.stringify(threads));await rename(source+'.tmp',source);
+    assert.equal((await reader.visualSource('u')).active,false);
+    threads.default.contextExcludedMessageIDs=[];threads.default.contextVisualsExcludedBefore='2026-12-22T00:00:00Z';
+    await writeFile(source+'.tmp',JSON.stringify(threads));await rename(source+'.tmp',source);
+    assert.equal((await reader.visualSource('u')).active,false);
+    threads.default.messages=[];
+    await writeFile(source+'.tmp',JSON.stringify(threads));await rename(source+'.tmp',source);
+    assert.equal(await reader.visualSource('u'),null);
+  } finally { await rm(dir,{recursive:true,force:true}); }
+});

@@ -8,6 +8,8 @@ export function createVisualMemoryRoutes(vm,{authorized,send,sendBinary,readJSON
       if(op==='settings'&&req.method==='GET')send(res,200,await vm.settings());
       else if(op==='settings'&&req.method==='PUT')send(res,200,await vm.save(await readJSON(req,16384)));
       else if(op==='status'&&req.method==='GET')send(res,200,await vm.status());
+      else if(op==='verify-cached'&&req.method==='POST'){const body=await readJSON(req,16384);if(body.allowPaid!==false)throw Error('验证必须明确禁止付费请求');send(res,200,await vm.verifyCached(body));}
+      else if(op==='repair-cached'&&req.method==='POST'){const body=await readJSON(req,16384);if(body.allowPaid!==false)throw Error('修复必须明确禁止付费请求');send(res,200,await vm.repairCached(body.messageIDs));}
       else if(op==='test'&&req.method==='POST')send(res,200,await vm.test());
       else if(op==='capability-test'&&req.method==='POST')send(res,200,await vm.testImages());
       else if(op==='album'&&req.method==='GET')send(res,200,await vm.album());
