@@ -23,6 +23,15 @@ export function query({prompt,options}){return {close(){},async *[Symbol.asyncIt
  yield {type:'system',subtype:'init',apiKeySource:'ANTHROPIC_API_KEY',session_id:session};
  if(current.split('<request_failures')[0].includes('FAIL_HARNESS'))throw new Error('SYNTHETIC_KIMI_FAILURE');
  const summarizing=(typeof options.systemPrompt==='string'?options.systemPrompt:options.systemPrompt.prompt).includes('当前任务：由你整理');
+ if(current.includes('felt.turn.ready')){
+  const tools=options.mcpServers.lumi.tools;
+  if(JSON.stringify(tools.map(t=>t.name).sort())!==JSON.stringify(['look_at_felt','say_in_room','work_felt']))throw Error('FELT_TOOL_SCOPE_LEAK');
+  const looked=await tools.find(t=>t.name==='look_at_felt').handler({});
+  const board=JSON.parse(looked.content[0].text);
+  if(!board.active||!board.turnId)throw Error('FELT_INVITE_MISSING');
+  const sent=await tools.find(t=>t.name==='say_in_room').handler({revision:board.revision,text:'我来帮你戳一只。',agentName:'沈屿'});
+  if(sent.isError)throw Error('FELT_WRITE_FAILED');
+ }
  if(current.includes('SDK_SWITCH_WHILE_BUSY'))await new Promise(r=>setTimeout(r,600));
  let text='测试回复';
  if(current.includes('PROTOCOL_WRAPPER_TEST'))text='<response>干净正文。\\n</response>';
@@ -402,6 +411,26 @@ const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
     assert.equal((await calls()).length,beforeDisconnect+1,'read-only recovery never repeats generation');
     await stop();await start();
     assert.equal((await(await fetch(revisionURL,{headers})).json()).lastMessageID,recovered.lastMessageID,'reopening after backend restart retains completed reply');
+    }
+    {
+    console.log('harness-test-phase: native-felt-invitation');
+    const beforeFelt=(await calls()).at(-1);
+    const beforeFeltCount=(await calls()).length;
+    const beforeHistory=await (await fetch(base+'/v1/chats/default/history-revision',{headers})).json();
+    const session=await fetch(base+'/v1/companions/moon-felt/session',{method:'POST',headers});assert.equal(session.status,200);
+    const cookie=session.headers.get('set-cookie').split(';')[0];
+    const game=async(path,body)=>{const r=await fetch(base+'/v1/companions/moon-felt/api/'+path,{method:'POST',headers:{cookie,'content-type':'application/json'},body:JSON.stringify(body)});assert.equal(r.status,200);return r.json();};
+    const state={template:'cat',grid:Array(15).fill('....0000000....'),progress:0};
+    const auth=await game('create',{state});
+    const sync={...auth,state,wake:true,reply:'帮我戳一只',messageId:'felt-sdk-test'};
+    assert.equal((await game('sync',sync)).delivered,true);
+    let answer;
+    for(let i=0;i<300;i++){answer=await game('sync',sync);if(answer.note==='我来帮你戳一只。')break;await new Promise(r=>setTimeout(r,20));}
+    assert.equal(answer.note,'我来帮你戳一只。',stderr.slice(-2500));assert.equal(answer.agent,'沈屿');
+    assert.equal((await calls()).length,beforeFeltCount+1,'one invitation issues one bounded main-model task');
+    const gameCall=(await calls()).at(-1);assert.equal(gameCall.resume,null,'game task never resumes or mutates the chat session');
+    const afterHistory=await (await fetch(base+'/v1/chats/default/history-revision',{headers})).json();assert.equal(afterHistory.lastMessageID,beforeHistory.lastMessageID,'game messages stay on the workbench');
+    const afterGame=await chat('工坊结束继续聊天');assert.equal(afterGame.status,200,await afterGame.clone().text());assert.equal((await calls()).at(-1).resume,beforeFelt.session,'normal chat retains original SDK session');
     }
     const changed=await fetch(base+'/v1/chats/default/runtime',{method:'PUT',headers,body:JSON.stringify({runtime:'api'})});assert.equal(changed.status,200);
     assert.equal((await changed.json()).runtime,'api');
