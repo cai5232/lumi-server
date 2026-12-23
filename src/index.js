@@ -96,7 +96,7 @@ import { ENGAWA_MODEL_TOOLS, ENGAWA_SERVER_ID, McpClientStore, callMcpTool, conn
 import { calendarEnvironment, calendarTool, calendarTools, calendarRoute, applyCalendarMessage, markCalendarChangesSeen } from "./calendar.js";
 import { createMusicService } from "./music.js";
 import { capturePromiseAlarm, promiseAlarmAuthorized, promiseAlarmContext, promiseAlarmEnabled, proxyPromiseAlarm, startPromiseAlarm, stopPromiseAlarm } from "./promise-alarm.js";
-import { DEFAULT_WAKE_MINUTES, SILENT_WAKE_TOKEN, wakeOutcome, wakeSessionScope, wakeIntervalMinutes, normalizeWakeSettings, parseWakeScheduleUpdate, wakeScheduleInstruction } from "./sentinel-follow-up.js";
+import { DEFAULT_WAKE_MINUTES, SILENT_WAKE_TOKEN, wakeOutcome, wakeSessionScope, wakeIntervalMinutes, normalizeWakeSettings, parseWakeScheduleUpdate, wakeScheduleInstruction, requiresWakeMessage, REQUIRED_WAKE_INSTRUCTION } from "./sentinel-follow-up.js";
 import { createStickerStore, stickerMessageForModel } from "./stickers.js";
 import { createDesktopCompanionService } from "./desktop-companion.js";
 import { applyLiveAttentionUpdate, buildLiveAttentionContext } from "./live-attention.js";
@@ -761,7 +761,8 @@ async function generateSentinelWake(thread, sceneTriggers = []) {
   const nightActivityWake = Date.parse(ensureActivity(thread).nightActivityWakeUntil || "") > Date.now();
   const allowedActions = (proactive.dnd ? [] : nightActivityWake || sceneTriggers.length ? ["message"] : ["message", "phone", "screen"]).filter((action) => actionSettings[action] === true && (action !== "phone" || canPlaceProactiveCall(thread)));
   if (!allowedActions.length && !proactive.dnd) allowedActions.push("message");
-  allowedActions.push("none");
+  const requiredMessage = requiresWakeMessage(thread, proactive);
+  if (!requiredMessage) allowedActions.push("none");
   // Background wakes have no frontend payload: use the persisted, encrypted
   // conversation route rather than the cache provider (custom chats store
   // "zenmux" there for cache compatibility).
@@ -782,16 +783,28 @@ async function generateSentinelWake(thread, sceneTriggers = []) {
     thread,
     proactive: true,
     sentinelActions: allowedActions,
+    wakeDeliveryRequired: requiredMessage,
     wakeSceneTriggers: sceneTriggers,
     provider: route.provider,
     model: route.model,
     customProvider: route.customProvider || null
   });
+  if (requiredMessage) generated.content = String(generated.content || '').replaceAll(SILENT_WAKE_TOKEN, '').trim();
   const decision = generated.sentinelDecision || {};
-  const { action, nextWakeMinutes, nextWakeSource, followUp } = wakeOutcome(generated, allowedActions, proactive);
   thread.lastMeasuredInputTokens = generated.measuredInputTokens;
+  let outcome;
+  try {
+    outcome = wakeOutcome(generated, allowedActions, proactive, { requireMessage: requiredMessage });
+  } catch (error) {
+    // The completed SDK turn still needs its checkpoint released. Rejecting an
+    // empty delivery must not leave status=generated and lock model switching.
+    if (generated.harnessReceipt) await kimiHarness.finalize(generated.harnessReceipt,
+      historyFingerprint(modelChatMessages(thread)), modelChatMessages(thread));
+    throw error;
+  }
+  const { action, nextWakeMinutes, nextWakeSource, followUp } = outcome;
   return {
-    message: { id: randomUUID(), role: "assistant", content: action === "none" ? "" : generated.content || "我刚刚想到你，想来找你说说话。", toolCalls: generated.toolCalls || [], thinking: generated.thinking, modelContent: generated.modelContent, precedingUserModelContent: generated.userModelContent, contentType: "sentinel", htmlContent: generated.htmlContent || null, htmlTitle: generated.htmlTitle || null, createdAt: new Date().toISOString() },
+    message: { id: randomUUID(), role: "assistant", content: action === "none" ? "" : requiredMessage ? generated.content : generated.content || "我刚刚想到你，想来找你说说话。", toolCalls: generated.toolCalls || [], thinking: generated.thinking, modelContent: generated.modelContent, precedingUserModelContent: generated.userModelContent, contentType: "sentinel", htmlContent: generated.htmlContent || null, htmlTitle: generated.htmlTitle || null, createdAt: new Date().toISOString() },
     action,
     compactionRoute: route,
     actionReason: typeof decision.actionReason === "string" ? decision.actionReason.trim() : "",
@@ -1402,8 +1415,9 @@ async function runBackgroundPulse() {
         // A malformed model response must not be presented as an AI decision
         // or retried (and billed) on every 15-second pulse.
         if (regularWakeDue) {
+          const requiredRetry = requiresWakeMessage(thread, proactive, now);
           activity.nextWakeAt = new Date(Date.now() + wakeIntervalMinutes(proactive.intervalMin) * 60_000).toISOString();
-          activity.nextWakeSource = "settings";
+          activity.nextWakeSource = requiredRetry ? "ai_required_retry" : "settings";
           proactive.nextDueAt = activity.nextWakeAt;
         }
         threadChanged = true;
@@ -3593,7 +3607,7 @@ async function callProviderRoute(input, thread) {
   return { provider, model };
 }
 
-async function generateReply({ input, incomingUserMessage, worldBookInput = input, images = [], emojiCatalog = {}, allowSpeech = false, speechProvider = "", speechModel = "", systemPrompt, thread, proactive = false, sentinelActions = null, callMode = false, callHistory = [], provider = "", model = "", customProvider = null, signal = null, desktopCompanion = false, forceDesktopDanmaku = false, wakeSceneTriggers = null, nativeAlarmMessageID = null, onVisibleText = null, interactionJob = null }) {
+async function generateReply({ input, incomingUserMessage, worldBookInput = input, images = [], emojiCatalog = {}, allowSpeech = false, speechProvider = "", speechModel = "", systemPrompt, thread, proactive = false, sentinelActions = null, callMode = false, callHistory = [], provider = "", model = "", customProvider = null, signal = null, desktopCompanion = false, forceDesktopDanmaku = false, wakeSceneTriggers = null, nativeAlarmMessageID = null, onVisibleText = null, interactionJob = null, wakeDeliveryRequired = false }) {
   if (!desktopCompanion) await refreshMurmurState(thread?.id || "default", { online: !proactive });
   const savedModelRoute = thread ? await resolveMurmurRoute(thread.id, thread) : null;
   if (["kimi-harness", "kimi-acp"].includes(savedModelRoute?.customProvider?.runtime)) {
@@ -3805,7 +3819,7 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
     ? new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(wakeAt))
     : "未安排";
   const sentinelStatus = !proactive && proactiveConfig.enabled
-    ? promptTemplate("sentinel-status-01", [activity.mode === "sleeping" ? "睡眠中" : "哨兵待命", wakeTime, activity.nextWakeSource === "ai" ? "AI 已决定" : activity.nextWakeSource === "settings" ? "用户设置的间隔（固定模式或首次／兜底安排）" : "当前没有有效安排"])
+    ? promptTemplate("sentinel-status-01", [activity.mode === "sleeping" ? "睡眠中" : "哨兵待命", wakeTime, activity.nextWakeSource === "ai_required_retry" ? "AI 自定唤醒待补发" : activity.nextWakeSource === "ai" ? "AI 已决定" : activity.nextWakeSource === "settings" ? "用户设置的间隔（固定模式或首次／兜底安排）" : "当前没有有效安排"])
     : "";
   // Sent-mail records are historical context. Include them only when this
   // turn explicitly discusses email, rather than replaying them on every reply.
@@ -3851,8 +3865,9 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
     : "";
   const sleepingMessages = sleepInboxContext(thread);
   // Pass only the active action values. User-managed system instructions define behavior.
-  const wakeDecisionFormat = promptTemplate("wake-fixed-silent", [wakeFindingsPrompt, DEFAULT_WAKE_MINUTES, tagTexts["wake-silent"]]) +
-    (proactive ? wakeScheduleInstruction(proactiveSettings.threadId === thread.id ? proactiveSettings : ensureProactive(thread)) : "");
+  const wakeDecisionFormat = (wakeDeliveryRequired ? wakeFindingsPrompt + REQUIRED_WAKE_INSTRUCTION
+    : promptTemplate("wake-fixed-silent", [wakeFindingsPrompt, DEFAULT_WAKE_MINUTES, tagTexts["wake-silent"]])) +
+    (proactive ? wakeScheduleInstruction(proactiveSettings.threadId === thread.id ? proactiveSettings : ensureProactive(thread), { requireMessage: wakeDeliveryRequired }) : "");
   let proactiveDirective = wakeSceneTriggers?.length
     ? promptTemplate("autonomy", [wakeDecisionFormat])
     : proactive
@@ -4157,6 +4172,7 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
   // Capture delivery intent before HTML/photo extraction can hide the token.
   const interactionBatch = interactionContext.batchId ? await lightInteractions.batch(thread.id,interactionContext.batchId) : null;
   const silentWake = proactive && (content.includes(SILENT_WAKE_TOKEN) || sentinelDecision?.action === "none" || (interactionContext.status==='open' && ['silent','pending'].includes(interactionBatch?.status)));
+  if (wakeDeliveryRequired) content = content.replaceAll(SILENT_WAKE_TOKEN, '').trim();
   const filterWakeFinding = proactive ? wakeFindingFilter(relevantMessages, toolCalls) : null;
   const wakeContent = filterWakeFinding ? filterWakeFinding(content) : content;
   let wakeFindingRemoved = wakeContent !== content;
@@ -4172,8 +4188,8 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
   if (!callMode && !desktopCompanion) content = await runKeepsakeMarks(content, keepsakes, thread.id, [...availableChatHistory(thread), { id: randomUUID(), role: "assistant", content, createdAt: new Date().toISOString() }]);
   // A provider occasionally returns only the private diary payload. Never let
   // stripping that payload turn a completed chat turn into an invisible reply.
-  if (!content && diaryEntry) content = "嗯，我在。";
-  if (!content && parsedCommands.items.length) content = parsedCommands.items.map(item => item.title).join("；");
+  if (!content && diaryEntry && !wakeDeliveryRequired) content = "嗯，我在。";
+  if (!content && parsedCommands.items.length && !wakeDeliveryRequired) content = parsedCommands.items.map(item => item.title).join("；");
   if (emojiMoods.includes(emojiMood) && !isHTMLContent(content)) {
     const chosen = chooseEmojiFromMood(emojiMood, emojiCatalog[emojiMood], content);
     if (chosen) content = `${content} ${chosen}`;

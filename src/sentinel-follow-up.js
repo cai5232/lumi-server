@@ -25,18 +25,34 @@ export function wakeSchedule(settings = {}, decision = {}) {
   return { minutes: normalized.intervalMin, source: 'settings' };
 }
 
-export function wakeScheduleInstruction(settings = {}) {
-  if (normalizeWakeSettings(settings).scheduleMode !== 'ai') return '';
-  return '\n<next_wake_requirement>由你决定下次自主唤醒时间。请在本轮末尾附上 <sentinel_decision>{"nextWakeMinutes":30,"action":"message"}</sentinel_decision>，将分钟数改为你决定的正整数，action 填本轮允许的动作。选择静默时仍附上时间；调度标签不显示在聊天中。</next_wake_requirement>';
+// The actual due-time provenance matters: selecting AI cadence alone does not
+// turn an initial/settings fallback or an early scene trigger into an AI promise.
+export function requiresWakeMessage(thread, settings = {}, now = Date.now()) {
+  const activity = thread?.activity || {};
+  const due = Date.parse(activity.nextWakeAt || '');
+  return normalizeWakeSettings(settings).scheduleMode === 'ai' && !settings.dnd &&
+    ['ai', 'ai_required_retry'].includes(activity.nextWakeSource) &&
+    Number.isFinite(due) && due <= now && !(thread?.wakeScenes?.snoozedUntil > now);
 }
 
-export function wakeOutcome(generated, allowedActions, settings = {}) {
+export const REQUIRED_WAKE_INSTRUCTION = '<wake_delivery_protocol>这次是你自己定时的唤醒，必须输出一条正常消息，不能选择静默或 action=none，也不能只输出调度标签。</wake_delivery_protocol>';
+
+export function wakeScheduleInstruction(settings = {}, { requireMessage = false } = {}) {
+  if (normalizeWakeSettings(settings).scheduleMode !== 'ai') return '';
+  return '\n<next_wake_requirement>由你决定下次自主唤醒时间。请在本轮末尾附上 <sentinel_decision>{"nextWakeMinutes":30,"action":"message"}</sentinel_decision>，将分钟数改为你决定的正整数，action 填本轮允许的动作。' + (requireMessage ? '本轮必须发消息，不能选择静默；' : '选择静默时仍附上时间；') + '调度标签不显示在聊天中。</next_wake_requirement>';
+}
+
+export function wakeOutcome(generated, allowedActions, settings = {}, { requireMessage = false } = {}) {
   const decision = generated.sentinelDecision || {};
   const raw = generated.content || "";
-  const silent = generated.silentWake === true || raw.includes(SILENT_WAKE_TOKEN) || decision.action === "none" || allowedActions.every(action => action === "none");
+  const actualText = String(raw).replaceAll(SILENT_WAKE_TOKEN, '').trim();
+  const artifact = String(generated.htmlContent || '').replaceAll(SILENT_WAKE_TOKEN, '');
+  const hasArtifact = /<(?:img|svg|canvas|video|audio)\b/i.test(artifact) || Boolean(artifact.replace(/<[^>]*>/g, '').trim());
+  if (requireMessage && !actualText && !hasArtifact) throw Object.assign(new Error('自己定时的唤醒未生成实际消息，不能按静默完成'), { code: 'wake_required_message_missing' });
+  const silent = !requireMessage && (generated.silentWake === true || raw.includes(SILENT_WAKE_TOKEN) || decision.action === "none" || allowedActions.every(action => action === "none"));
   const schedule = wakeSchedule(settings, decision);
   return {
-    action: silent ? "none" : allowedActions.includes(decision.action) ? decision.action : "message",
+    action: silent ? "none" : decision.action !== "none" && allowedActions.includes(decision.action) ? decision.action : "message",
     nextWakeMinutes: schedule.minutes,
     nextWakeSource: schedule.source,
     followUp: null,

@@ -16,7 +16,7 @@ test('chat-wake-chat keeps byte-identical system/tools and Session, while enforc
   const probe=createServer();await new Promise(r=>probe.listen(0,'127.0.0.1',r));const port=probe.address().port;await new Promise(r=>probe.close(r));
   const duettoProbe=createServer();await new Promise(r=>duettoProbe.listen(0,'127.0.0.1',r));const duettoTestPort=duettoProbe.address().port;await new Promise(r=>duettoProbe.close(r));
   const fake=join(dir,'fake-sdk.mjs'),loader=join(dir,'loader.mjs'),preload=join(dir,'preload.mjs');
-  await writeFile(fake,`import {appendFile} from 'node:fs/promises';import {randomUUID} from 'node:crypto';
+  await writeFile(fake,`import {appendFile,access} from 'node:fs/promises';import {randomUUID} from 'node:crypto';
 export const tool=(name,description,inputSchema,handler)=>({name,description,inputSchema,handler});
 export const createSdkMcpServer=options=>options;
 export function query({prompt,options}){return {close(){},async *[Symbol.asyncIterator](){
@@ -34,6 +34,10 @@ export function query({prompt,options}){return {close(){},async *[Symbol.asyncIt
    const forbidden=await mail.handler({to:'someone@example.com',subject:'test',body:'not sent'});
    if(!forbidden.isError||!JSON.stringify(forbidden).includes('自主唤醒发信仅允许'))throw Error('WAKE_MAIL_PERMISSION_LEAK');
    text='[[LUMI_SILENT_WAKE]]';
+   if(current.includes('这次是你自己定时的唤醒')){
+    const pure=await access(${JSON.stringify(join(dir,'force-wake-silent'))}).then(()=>true,()=>false);
+    text=pure?'[[LUMI_SILENT_WAKE]]':'我按自己定的时间来找你了。[[LUMI_SILENT_WAKE]]<sentinel_decision>{"action":"none","nextWakeMinutes":41}</sentinel_decision>';
+   }
  }
 
  yield {type:'stream_event',event:{type:'message_start',message:{id:'m',usage:{input_tokens:100,cache_read_input_tokens:200}}}};
@@ -135,6 +139,35 @@ const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
     assert.match(deliveryState(afterUnblockCall),/已解除拉黑/);
     assert.equal(afterUnblockCall.resume,afterCall.session);
     assert.equal(afterUnblockCall.system,afterCall.system);
+
+    // An actual AI-selected due time suppresses the editable silent option,
+    // while retaining the same real SDK session, system bytes and tool schema.
+    for(const pureSilent of [false,true]){
+      await stop();
+      const seeded=JSON.parse(await readFile(join(dir,'threads.json'),'utf8'));
+      const oldCount=seeded.default.messages.length;
+      seeded.default.activity={...seeded.default.activity,mode:'sentinel',sleepPendingAt:null,nextWakeAt:new Date(Date.now()-1000).toISOString(),nextWakeSource:'ai'};
+      await writeFile(join(dir,'threads.json'),JSON.stringify(seeded));
+      await writeFile(join(dir,'proactive-settings.json'),JSON.stringify({enabled:true,threadId:'default',scheduleMode:'ai',intervalMin:18,intervalMax:18,dnd:false,actions:{message:true,phone:false,screen:false}}));
+      if(pureSilent)await writeFile(join(dir,'force-wake-silent'),'yes');
+      const count=(await calls()).length;
+      await start(100);
+      let after;
+      for(let i=0;i<500;i++){
+        after=JSON.parse(await readFile(join(dir,'threads.json'),'utf8')).default;
+        if((await calls()).length>count && (pureSilent?after.activity.nextWakeSource==='ai_required_retry':after.messages.length>oldCount))break;
+        await new Promise(r=>setTimeout(r,30));
+      }
+      assert.equal((await calls()).length,count+1,'no automatic paid re-generation for an invalid wake');
+      const strict=(await calls()).at(-1);
+      assert.equal(strict.resume,afterCall.session);assert.equal(strict.system,afterCall.system);
+      assert.deepEqual(strict.definitions,afterCall.definitions);
+      const payload=strict.input[0].message.content.filter(b=>b.type==='text').at(-1).text;
+      assert.ok(payload.includes('必须输出一条正常消息'));assert.ok(!payload.includes(customSilentPrompt));assert.ok(!payload.includes('选择静默时仍附上时间'));
+      if(pureSilent){assert.equal(after.messages.length,oldCount);assert.equal(after.activity.nextWakeSource,'ai_required_retry');}
+      else {assert.equal(after.messages.at(-1).content,'我按自己定的时间来找你了。');assert.equal(after.activity.nextWakeSource,'ai');}
+    }
+    assert.equal((await fetch(base+'/v1/settings/tag-prompts/wake-silent',{headers}).then(r=>r.json())).prompt,customSilentPrompt,'do not overwrite the user-edited fixed-interval silent prompt');
 
     const runtime=await fetch(base+'/v1/chats/default/runtime',{headers}).then(r=>r.json());
     assert.equal(runtime.harness.models.length,6);

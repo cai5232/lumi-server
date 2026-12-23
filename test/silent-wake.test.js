@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
-import { DEFAULT_WAKE_MINUTES, SILENT_WAKE_TOKEN, wakeOutcome, wakeSessionScope, wakeIntervalMinutes } from '../src/sentinel-follow-up.js';
+import { DEFAULT_WAKE_MINUTES, SILENT_WAKE_TOKEN, wakeOutcome, wakeSessionScope, wakeIntervalMinutes, requiresWakeMessage, wakeScheduleInstruction, REQUIRED_WAKE_INSTRUCTION } from '../src/sentinel-follow-up.js';
 const source = await readFile(new URL('../src/index.js', import.meta.url), 'utf8');
 const extract = name => {
   const start = source.indexOf(`async function ${name}(`);
@@ -15,7 +15,9 @@ function fixture(response = {content:SILENT_WAKE_TOKEN}) {
   const receipt={key:'default:chat',runId:'turn'};
   let generations=0;
   const context={
-    Date, AbortController, console, DEFAULT_WAKE_MINUTES,wakeOutcome,wakeIntervalMinutes,
+    Date, AbortController, console, DEFAULT_WAKE_MINUTES,wakeOutcome,wakeIntervalMinutes,requiresWakeMessage,SILENT_WAKE_TOKEN,
+    runDueLightInteractionReplies:async()=>{},runDueMoonFeltTurns:async()=>{},
+    healthThreadReader:{get:async()=>({threadIDs:["default"]})},
     backgroundPulseInFlight:false,proactiveSettings:settings, proactiveDiagnostics:{checks:0,attempts:0},
     activeChatThreads:new Set(),pendingForegroundChats:new Set(),foregroundCalls:new Set(),sentinelGenerationControllers:new Map(),
     sharedEmotionState:{drives:{}},soloSettings:{enabled:false},screenPeekRequests:new Map(),
@@ -23,7 +25,7 @@ function fixture(response = {content:SILENT_WAKE_TOKEN}) {
     activeWakeScenes:()=>[],isFarewell:()=>false,canPlaceProactiveCall:()=>false,
     readThreads:async()=>({default:thread}),persistChatThread:async(id,t)=>persisted.push(structuredClone(t)),
     resolveMurmurRoute:async()=>({provider:'custom',model:'test',customProvider:{runtime:'kimi-harness'}}),
-    generateReply:async opts=>{generations++;assert.ok(opts.sentinelActions.includes('none'));return {...response,harnessReceipt:receipt,measuredInputTokens:1234};},
+    generateReply:async opts=>{generations++;assert.equal(opts.sentinelActions.includes('none'),!opts.wakeDeliveryRequired);return {...response,harnessReceipt:receipt,measuredInputTokens:1234};},
     randomUUID:()=> 'wake-message',
     recordActivityEvent:(t,kind,title,content)=>{const event={kind,title,content};events.push(event);return event;},
     finishWakeRecord:()=>{},completeWakeScenes:s=>s,
@@ -98,6 +100,7 @@ test('AI-selected cadence schedules both visible and quiet wakes and survives sc
   for(const silent of [true,false]){
     const f=fixture({content:silent?SILENT_WAKE_TOKEN:'想分享一件事。',sentinelDecision:{action:silent?'none':'message',nextWakeMinutes:43}});
     Object.assign(f.settings,{scheduleMode:'ai',intervalMin:29,intervalMax:29});
+    f.thread.activity.nextWakeSource='settings';
     const now=Date.now();await f.context.runBackgroundPulse();
     assert.equal(f.generations(),1);assert.equal(f.thread.activity.nextWakeSource,'ai');
     assert.ok(Date.parse(f.thread.activity.nextWakeAt)>=now+43*60000);
@@ -119,5 +122,51 @@ test('custom fixed cadence ignores AI time and failure uses configured fallback 
   failed.context.generateReply=async()=>{throw Error('synthetic outage');};
   await failed.context.runBackgroundPulse();
   assert.ok(Date.parse(failed.thread.activity.nextWakeAt)>Date.now()+36*60000);
-  assert.equal(failed.thread.activity.nextWakeSource,'settings');assert.equal(failed.pushes.length,0);
+  assert.equal(failed.thread.activity.nextWakeSource,'ai_required_retry');assert.equal(failed.pushes.length,0);
+});
+
+
+test('only a due AI-chosen deadline requires a message, not early scenes, initial timers or DND',()=>{
+ const thread={activity:{nextWakeSource:'ai',nextWakeAt:new Date(1000).toISOString()}};
+ assert.equal(requiresWakeMessage(thread,{scheduleMode:'ai'},2000),true);
+ assert.equal(requiresWakeMessage(thread,{scheduleMode:'fixed'},2000),false);
+ assert.equal(requiresWakeMessage(thread,{scheduleMode:'ai',dnd:true},2000),false);
+ assert.equal(requiresWakeMessage(thread,{scheduleMode:'ai'},500),false);
+ assert.equal(requiresWakeMessage({...thread,activity:{...thread.activity,nextWakeSource:'settings'}},{scheduleMode:'ai'},2000),false);
+ assert.equal(requiresWakeMessage({...thread,wakeScenes:{snoozedUntil:3000}},{scheduleMode:'ai'},2000),false);
+ assert.ok(!wakeScheduleInstruction({scheduleMode:'ai'},{requireMessage:true}).includes('选择静默时仍'));
+ assert.ok(REQUIRED_WAKE_INSTRUCTION.includes('必须输出一条正常消息'));
+});
+
+test('an AI promise delivers real text even when the model incorrectly marks it silent',async()=>{
+ const f=fixture({content:'我按自己定的时间来找你了。'+SILENT_WAKE_TOKEN,silentWake:true,sentinelDecision:{action:'none',nextWakeMinutes:27}});
+ f.settings.scheduleMode='ai';
+ await f.context.runBackgroundPulse();
+ assert.equal(f.generations(),1);assert.equal(f.pushes.length,1);
+ assert.equal(f.thread.messages.at(-1).content,'我按自己定的时间来找你了。');
+ assert.equal(f.context.proactiveDiagnostics.lastReason,'generated');
+ assert.equal(f.thread.activity.nextWakeSource,'ai');
+ assert.equal(f.thread.messages.length,2);
+});
+
+test('silent-only AI promise fails explicitly without fake greeting or pulse retry; retry stays mandatory',async()=>{
+ const f=fixture();f.settings.scheduleMode='ai';
+ await f.context.runBackgroundPulse();
+ assert.equal(f.generations(),1);assert.equal(f.pushes.length,0);assert.equal(f.thread.messages.length,1);
+ assert.equal(f.context.proactiveDiagnostics.lastReason,'generation_failed');
+ assert.match(f.context.proactiveDiagnostics.lastError,/不能按静默完成/);
+ assert.equal(f.thread.activity.nextWakeSource,'ai_required_retry');
+ assert.equal(f.finalized.length,1,'invalid delivery must release the completed SDK turn');
+ await f.context.runBackgroundPulse();assert.equal(f.generations(),1,'no rapid paid retry');
+ const restored=fixture({content:'这次按时来了。',sentinelDecision:{action:'message',nextWakeMinutes:20}});
+ Object.assign(restored.thread,f.persisted[0]);Object.assign(restored.settings,f.settings);
+ restored.thread.activity.nextWakeAt=new Date(Date.now()-1000).toISOString();
+ await restored.context.runBackgroundPulse();assert.equal(restored.pushes.length,1);
+ assert.equal(restored.thread.activity.nextWakeSource,'ai');
+});
+
+test('required output rejects codeword-only artifacts but accepts actual image messages',()=>{
+ assert.throws(()=>wakeOutcome({content:SILENT_WAKE_TOKEN,htmlContent:'<span>'+SILENT_WAKE_TOKEN+'</span>'},['message'],{},{requireMessage:true}),/不能按静默完成/);
+ assert.equal(wakeOutcome({content:'真实正文',silentWake:true,sentinelDecision:{action:'none'}},['message','none'],{},{requireMessage:true}).action,'message');
+ assert.equal(wakeOutcome({content:'',htmlContent:'<img src="/private.png">',silentWake:true},['message'],{},{requireMessage:true}).action,'message');
 });
