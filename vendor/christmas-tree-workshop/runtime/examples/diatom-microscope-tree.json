@@ -1,0 +1,1022 @@
+{
+  "schemaVersion": "1.0",
+  "meta": {
+    "title": "暗场硅藻圣诞树",
+    "subtitle": "400× 显微镜载玻片上的冬日微光",
+    "recipient": "Soren",
+    "sender": "Linnea",
+    "dateLabel": "DEC 2026",
+    "locationLabel": "DARK-FIELD 400×",
+    "language": "zh-Hans",
+    "allowCustomize": true
+  },
+  "scene": "starlight-observatory",
+  "tree": {
+    "height": 6.0,
+    "giftMount": "orbiting",
+    "plinthModel": {
+      "kind": "procedural",
+      "idleAnimation": "none",
+      "parts": [
+        {
+          "type": "box",
+          "name": "glass-microscope-slide",
+          "width": 5.6,
+          "height": 0.14,
+          "depth": 2.35,
+          "position": [0, 0.07, 0],
+          "material": {
+            "color": "#a8dff5",
+            "emissive": "#164e63",
+            "emissiveIntensity": 0.25,
+            "roughness": 0.08,
+            "metalness": 0.08,
+            "opacity": 0.58,
+            "clearcoat": 1.0
+          }
+        },
+        {
+          "type": "box",
+          "name": "slide-bevel-frame",
+          "width": 5.66,
+          "height": 0.04,
+          "depth": 2.41,
+          "position": [0, 0.02, 0],
+          "material": {
+            "color": "#67e8f9",
+            "emissive": "#0e7490",
+            "emissiveIntensity": 0.45,
+            "roughness": 0.16,
+            "opacity": 0.45
+          }
+        },
+        {
+          "type": "box",
+          "name": "frosted-label",
+          "width": 1.05,
+          "height": 0.03,
+          "depth": 1.98,
+          "position": [-2.12, 0.155, 0],
+          "material": {
+            "color": "#f4ead4",
+            "roughness": 0.85,
+            "metalness": 0.02
+          }
+        },
+        {
+          "type": "box",
+          "name": "label-gold-rule",
+          "width": 0.05,
+          "height": 0.036,
+          "depth": 1.76,
+          "position": [-1.72, 0.158, 0],
+          "material": {
+            "color": "#e5be67",
+            "roughness": 0.28,
+            "metalness": 0.85
+          }
+        },
+        {
+          "type": "cylinder",
+          "name": "circular-coverslip",
+          "radiusTop": 1.12,
+          "radiusBottom": 1.12,
+          "height": 0.03,
+          "radialSegments": 36,
+          "position": [0.22, 0.155, 0],
+          "material": {
+            "color": "#cffafe",
+            "emissive": "#0891b2",
+            "emissiveIntensity": 0.3,
+            "roughness": 0.06,
+            "opacity": 0.46,
+            "clearcoat": 1.0
+          }
+        },
+        {
+          "type": "torus",
+          "name": "coverslip-brass-ring",
+          "radius": 1.12,
+          "tube": 0.028,
+          "radialSegments": 10,
+          "tubularSegments": 44,
+          "position": [0.22, 0.16, 0],
+          "rotation": [1.5708, 0, 0],
+          "material": {
+            "color": "#e4be68",
+            "roughness": 0.26,
+            "metalness": 0.88
+          }
+        },
+        {
+          "type": "group",
+          "name": "left-stage-clip",
+          "position": [-2.35, 0.16, 0.88],
+          "children": [
+            {
+              "type": "cylinder",
+              "radiusTop": 0.11,
+              "radiusBottom": 0.13,
+              "height": 0.16,
+              "radialSegments": 16,
+              "position": [0, 0.08, 0],
+              "material": { "color": "#d8ae58", "roughness": 0.25, "metalness": 0.9 }
+            },
+            {
+              "type": "tube",
+              "points": [[0, 0.12, 0], [0.42, 0.18, -0.14], [0.85, 0.05, -0.35], [1.05, 0.08, -0.45]],
+              "radius": 0.026,
+              "tubularSegments": 16,
+              "radialSegments": 8,
+              "material": { "color": "#e6c473", "roughness": 0.22, "metalness": 0.92 }
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "name": "right-stage-clip",
+          "position": [2.42, 0.16, -0.88],
+          "rotation": [0, 3.1416, 0],
+          "children": [
+            {
+              "type": "cylinder",
+              "radiusTop": 0.11,
+              "radiusBottom": 0.13,
+              "height": 0.16,
+              "radialSegments": 16,
+              "position": [0, 0.08, 0],
+              "material": { "color": "#d8ae58", "roughness": 0.25, "metalness": 0.9 }
+            },
+            {
+              "type": "tube",
+              "points": [[0, 0.12, 0], [0.42, 0.18, -0.14], [0.85, 0.05, -0.35], [1.05, 0.08, -0.45]],
+              "radius": 0.026,
+              "tubularSegments": 16,
+              "radialSegments": 8,
+              "material": { "color": "#e6c473", "roughness": 0.22, "metalness": 0.92 }
+            }
+          ]
+        }
+      ]
+    },
+    "body": {
+      "kind": "procedural",
+      "idleAnimation": "none",
+      "parts": [
+        {
+          "type": "lathe",
+          "name": "central-silica-spine",
+          "points": [
+            [0.0, 0.0],
+            [0.34, 0.0],
+            [0.24, 0.28],
+            [0.14, 0.72],
+            [0.11, 2.2],
+            [0.08, 3.8],
+            [0.04, 4.9],
+            [0.0, 5.15]
+          ],
+          "segments": 18,
+          "material": {
+            "color": "#a5f3fc",
+            "emissive": "#0ea5e9",
+            "emissiveIntensity": 0.55,
+            "roughness": 0.12,
+            "metalness": 0.1,
+            "opacity": 0.72,
+            "clearcoat": 1.0
+          }
+        },
+        {
+          "type": "radialArray",
+          "name": "base-coscinodiscus-crown",
+          "count": 10,
+          "radius": 1.62,
+          "position": [0, 0.34, 0],
+          "tilt": 0.42,
+          "children": [
+            {
+              "type": "torus",
+              "radius": 0.32,
+              "tube": 0.042,
+              "radialSegments": 8,
+              "tubularSegments": 16,
+              "material": {
+                "color": "#5eead4",
+                "emissive": "#0d9488",
+                "emissiveIntensity": 0.72,
+                "roughness": 0.12,
+                "clearcoat": 1.0
+              }
+            },
+            {
+              "type": "torus",
+              "radius": 0.17,
+              "tube": 0.026,
+              "radialSegments": 6,
+              "tubularSegments": 12,
+              "material": {
+                "color": "#fde047",
+                "emissive": "#d97706",
+                "emissiveIntensity": 0.62,
+                "roughness": 0.18,
+                "metalness": 0.4
+              }
+            },
+            {
+              "type": "cylinder",
+              "radiusTop": 0.28,
+              "radiusBottom": 0.28,
+              "height": 0.024,
+              "radialSegments": 14,
+              "rotation": [1.5708, 0, 0],
+              "material": {
+                "color": "#cffafe",
+                "emissive": "#0284c7",
+                "emissiveIntensity": 0.42,
+                "opacity": 0.55,
+                "roughness": 0.08,
+                "clearcoat": 1.0
+              }
+            },
+            {
+              "type": "polyhedron",
+              "shape": "octahedron",
+              "radius": 0.075,
+              "material": {
+                "color": "#fef08a",
+                "emissive": "#f59e0b",
+                "emissiveIntensity": 0.85,
+                "roughness": 0.15
+              }
+            }
+          ]
+        },
+        {
+          "type": "spiralArray",
+          "name": "arachnoidiscus-wheel-spiral",
+          "count": 28,
+          "turns": 3.75,
+          "radiusBottom": 1.72,
+          "radiusTop": 0.2,
+          "height": 4.72,
+          "scaleStart": 1.05,
+          "scaleEnd": 0.34,
+          "tiltOutward": 0.28,
+          "position": [0, 0.42, 0],
+          "children": [
+            {
+              "type": "torus",
+              "radius": 0.26,
+              "tube": 0.034,
+              "radialSegments": 6,
+              "tubularSegments": 14,
+              "material": {
+                "color": "#5eead4",
+                "emissive": "#14b8a6",
+                "emissiveIntensity": 0.72,
+                "roughness": 0.12,
+                "clearcoat": 1.0
+              }
+            },
+            {
+              "type": "torus",
+              "radius": 0.13,
+              "tube": 0.02,
+              "radialSegments": 6,
+              "tubularSegments": 10,
+              "material": {
+                "color": "#fbbf24",
+                "emissive": "#d97706",
+                "emissiveIntensity": 0.65,
+                "roughness": 0.18,
+                "metalness": 0.45
+              }
+            },
+            {
+              "type": "radialArray",
+              "count": 3,
+              "radius": 0.0,
+              "arc": 2.0944,
+              "faceOutward": true,
+              "rotation": [1.5708, 0, 0],
+              "children": [
+                {
+                  "type": "box",
+                  "width": 0.018,
+                  "height": 0.018,
+                  "depth": 0.48,
+                  "material": {
+                    "color": "#e0f2fe",
+                    "emissive": "#38bdf8",
+                    "emissiveIntensity": 0.68,
+                    "roughness": 0.14
+                  }
+                }
+              ]
+            },
+            {
+              "type": "polyhedron",
+              "shape": "octahedron",
+              "radius": 0.058,
+              "material": {
+                "color": "#f5d0fe",
+                "emissive": "#c084fc",
+                "emissiveIntensity": 0.85,
+                "roughness": 0.14
+              }
+            }
+          ]
+        },
+        {
+          "type": "spiralArray",
+          "name": "triceratium-prism-spiral",
+          "count": 24,
+          "turns": 3.25,
+          "startAngle": 1.15,
+          "radiusBottom": 1.46,
+          "radiusTop": 0.18,
+          "height": 4.48,
+          "scaleStart": 0.96,
+          "scaleEnd": 0.36,
+          "tiltOutward": 0.2,
+          "position": [0, 0.56, 0],
+          "children": [
+            {
+              "type": "extrude",
+              "outline": [
+                [0.0, 0.25],
+                [0.22, -0.14],
+                [-0.22, -0.14]
+              ],
+              "holes": [
+                [
+                  [0.0, 0.11],
+                  [0.1, -0.07],
+                  [-0.1, -0.07]
+                ]
+              ],
+              "depth": 0.045,
+              "bevel": { "enabled": true, "thickness": 0.012, "size": 0.012, "segments": 1 },
+              "material": {
+                "color": "#e879f9",
+                "emissive": "#9333ea",
+                "emissiveIntensity": 0.68,
+                "roughness": 0.12,
+                "opacity": 0.88,
+                "clearcoat": 1.0
+              }
+            },
+            {
+              "type": "polyhedron",
+              "shape": "octahedron",
+              "radius": 0.055,
+              "position": [0, 0.24, 0],
+              "material": {
+                "color": "#fde047",
+                "emissive": "#f59e0b",
+                "emissiveIntensity": 0.85,
+                "roughness": 0.15
+              }
+            }
+          ]
+        },
+        {
+          "type": "spiralArray",
+          "name": "navicula-needle-spiral",
+          "count": 30,
+          "turns": 4.4,
+          "startAngle": 2.25,
+          "radiusBottom": 1.28,
+          "radiusTop": 0.12,
+          "height": 4.86,
+          "scaleStart": 0.95,
+          "scaleEnd": 0.34,
+          "tiltOutward": 0.56,
+          "position": [0, 0.36, 0],
+          "children": [
+            {
+              "type": "mesh",
+              "vertices": [
+                0.0, 0.0, 0.34,
+                0.0, 0.0, -0.34,
+                0.085, 0.0, 0.0,
+                -0.085, 0.0, 0.0,
+                0.0, 0.042, 0.0,
+                0.0, -0.042, 0.0
+              ],
+              "indices": [
+                0, 2, 4, 2, 1, 4, 1, 3, 4, 3, 0, 4,
+                2, 0, 5, 1, 2, 5, 3, 1, 5, 0, 3, 5
+              ],
+              "material": {
+                "color": "#7dd3fc",
+                "emissive": "#0284c7",
+                "emissiveIntensity": 0.72,
+                "roughness": 0.1,
+                "opacity": 0.88,
+                "flatShading": true,
+                "clearcoat": 1.0
+              }
+            },
+            {
+              "type": "box",
+              "width": 0.018,
+              "height": 0.052,
+              "depth": 0.42,
+              "material": {
+                "color": "#fef08a",
+                "emissive": "#eab308",
+                "emissiveIntensity": 0.8,
+                "roughness": 0.16
+              }
+            }
+          ]
+        },
+        {
+          "type": "spiralArray",
+          "name": "inner-amber-spores",
+          "count": 18,
+          "turns": 2.6,
+          "startAngle": 0.55,
+          "radiusBottom": 0.82,
+          "radiusTop": 0.1,
+          "height": 4.35,
+          "scaleStart": 0.9,
+          "scaleEnd": 0.4,
+          "position": [0, 0.65, 0],
+          "children": [
+            {
+              "type": "polyhedron",
+              "shape": "icosahedron",
+              "radius": 0.12,
+              "material": {
+                "color": "#fde68a",
+                "emissive": "#f59e0b",
+                "emissiveIntensity": 0.85,
+                "roughness": 0.16,
+                "flatShading": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "topperModel": {
+      "kind": "procedural",
+      "idleAnimation": "spin",
+      "parts": [
+        {
+          "type": "polyhedron",
+          "name": "radiolarian-core",
+          "shape": "icosahedron",
+          "radius": 0.18,
+          "material": {
+            "color": "#fff7d6",
+            "emissive": "#fbbf24",
+            "emissiveIntensity": 0.95,
+            "roughness": 0.12,
+            "flatShading": true
+          }
+        },
+        {
+          "type": "torus",
+          "name": "equatorial-silica-ring",
+          "radius": 0.34,
+          "tube": 0.022,
+          "radialSegments": 10,
+          "tubularSegments": 32,
+          "material": {
+            "color": "#67e8f9",
+            "emissive": "#06b6d4",
+            "emissiveIntensity": 0.85,
+            "roughness": 0.1,
+            "clearcoat": 1.0
+          }
+        },
+        {
+          "type": "torus",
+          "name": "meridian-silica-ring",
+          "radius": 0.28,
+          "tube": 0.018,
+          "radialSegments": 8,
+          "tubularSegments": 28,
+          "rotation": [1.5708, 0.52, 0],
+          "material": {
+            "color": "#f0abfc",
+            "emissive": "#a855f7",
+            "emissiveIntensity": 0.78,
+            "roughness": 0.12,
+            "clearcoat": 1.0
+          }
+        },
+        {
+          "type": "radialArray",
+          "name": "radiolarian-equatorial-spines",
+          "count": 8,
+          "radius": 0.34,
+          "tilt": 1.5708,
+          "children": [
+            {
+              "type": "cone",
+              "radius": 0.038,
+              "height": 0.42,
+              "radialSegments": 6,
+              "material": {
+                "color": "#fef08a",
+                "emissive": "#f59e0b",
+                "emissiveIntensity": 0.85,
+                "roughness": 0.16,
+                "flatShading": true
+              }
+            }
+          ]
+        },
+        {
+          "type": "radialArray",
+          "name": "radiolarian-meridian-spines",
+          "count": 6,
+          "radius": 0.34,
+          "rotation": [1.5708, 0, 0],
+          "tilt": 1.5708,
+          "children": [
+            {
+              "type": "cone",
+              "radius": 0.036,
+              "height": 0.4,
+              "radialSegments": 6,
+              "material": {
+                "color": "#67e8f9",
+                "emissive": "#06b6d4",
+                "emissiveIntensity": 0.85,
+                "roughness": 0.14,
+                "flatShading": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "lighting": {
+    "fairyLights": true,
+    "lightColors": ["#67e8f9", "#fde047", "#f0abfc", "#5eead4", "#fff4cf"],
+    "twinkleSpeed": 1.25,
+    "garland": false,
+    "exposure": 1.18
+  },
+  "decorations": {
+    "ornamentCount": 0,
+    "snowfall": true,
+    "snowDensity": 135
+  },
+  "wrapping": {
+    "defaultPattern": "foil",
+    "palette": [
+      { "boxColor": "#0f3d4c", "ribbonColor": "#67e8f9", "pattern": "foil" },
+      { "boxColor": "#3b1d5a", "ribbonColor": "#f0abfc", "pattern": "polka" },
+      { "boxColor": "#164e4a", "ribbonColor": "#fde047", "pattern": "striped" },
+      { "boxColor": "#1e2952", "ribbonColor": "#e6c373", "pattern": "foil" }
+    ]
+  },
+  "gifts": [
+    {
+      "id": "brass-microscope",
+      "title": "黄铜单筒显微镜",
+      "note": "记得那个下雪的深夜吗？我们把暗场聚光镜调到恰到好处的角度，一整片沉睡的硅藻突然像星河一样亮了起来。\n\n这台微缩黄铜显微镜留给你——愿明年每一次低头观察微小世界时，都能撞见令人屏息的闪光。",
+      "wrapping": { "boxColor": "#0f3d4c", "ribbonColor": "#67e8f9", "pattern": "foil" },
+      "model": {
+        "kind": "procedural",
+        "idleAnimation": "spin",
+        "parts": [
+          {
+            "type": "torus",
+            "name": "horseshoe-foot",
+            "radius": 0.24,
+            "tube": 0.048,
+            "arc": 4.4,
+            "position": [0, 0.048, 0.02],
+            "rotation": [1.5708, 0, -2.2],
+            "material": { "color": "#262b38", "roughness": 0.42, "metalness": 0.62 }
+          },
+          {
+            "type": "cylinder",
+            "name": "pillar",
+            "radiusTop": 0.042,
+            "radiusBottom": 0.052,
+            "height": 0.24,
+            "position": [0, 0.16, -0.18],
+            "material": { "color": "#dfb75e", "roughness": 0.26, "metalness": 0.88 }
+          },
+          {
+            "type": "tube",
+            "name": "curved-arm",
+            "points": [
+              [0, 0.22, -0.18],
+              [0, 0.44, -0.24],
+              [0, 0.62, -0.1],
+              [0, 0.64, 0.05]
+            ],
+            "radius": 0.036,
+            "tubularSegments": 22,
+            "radialSegments": 10,
+            "material": { "color": "#e2bc68", "roughness": 0.26, "metalness": 0.88 }
+          },
+          {
+            "type": "box",
+            "name": "specimen-stage",
+            "width": 0.34,
+            "height": 0.03,
+            "depth": 0.32,
+            "position": [0, 0.34, 0.04],
+            "material": { "color": "#1e2430", "roughness": 0.38, "metalness": 0.5 }
+          },
+          {
+            "type": "box",
+            "name": "mini-slide",
+            "width": 0.28,
+            "height": 0.012,
+            "depth": 0.1,
+            "position": [0, 0.362, 0.04],
+            "material": {
+              "color": "#a5f3fc",
+              "emissive": "#0891b2",
+              "emissiveIntensity": 0.55,
+              "opacity": 0.72,
+              "clearcoat": 1.0
+            }
+          },
+          {
+            "type": "cylinder",
+            "name": "condenser-mirror",
+            "radiusTop": 0.09,
+            "radiusBottom": 0.09,
+            "height": 0.02,
+            "position": [0, 0.17, 0.04],
+            "rotation": [0.48, 0, 0],
+            "material": {
+              "color": "#bae6fd",
+              "emissive": "#38bdf8",
+              "emissiveIntensity": 0.45,
+              "roughness": 0.08,
+              "metalness": 0.92
+            }
+          },
+          {
+            "type": "group",
+            "name": "optical-tube-assembly",
+            "position": [0, 0.66, 0.06],
+            "rotation": [0.22, 0, 0],
+            "children": [
+              {
+                "type": "lathe",
+                "points": [
+                  [0.035, -0.22],
+                  [0.055, -0.18],
+                  [0.062, 0.16],
+                  [0.072, 0.18],
+                  [0.048, 0.2],
+                  [0.048, 0.32],
+                  [0.064, 0.34],
+                  [0.038, 0.34]
+                ],
+                "segments": 20,
+                "material": { "color": "#e5c26f", "roughness": 0.24, "metalness": 0.9 }
+              },
+              {
+                "type": "sphere",
+                "radius": 0.036,
+                "position": [0, 0.33, 0],
+                "material": {
+                  "color": "#7dd3fc",
+                  "emissive": "#0284c7",
+                  "emissiveIntensity": 0.45,
+                  "roughness": 0.06,
+                  "clearcoat": 1.0
+                }
+              }
+            ]
+          },
+          {
+            "type": "cylinder",
+            "name": "focus-knob",
+            "radiusTop": 0.055,
+            "radiusBottom": 0.055,
+            "height": 0.22,
+            "position": [0, 0.56, -0.16],
+            "rotation": [0, 0, 1.5708],
+            "material": { "color": "#f0d080", "roughness": 0.24, "metalness": 0.92 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "diatom-medallion",
+      "title": "蛛网硅藻标本怀表",
+      "note": "我挑了今年最对称的一枚蛛网硅藻，把它封在黄铜怀表框里。\n\n自然界从来不需要尺规，却在几微米宽的二氧化硅里画出了最精密的几何玫瑰。",
+      "wrapping": { "boxColor": "#3b1d5a", "ribbonColor": "#f0abfc", "pattern": "polka" },
+      "model": {
+        "kind": "procedural",
+        "idleAnimation": "spin",
+        "parts": [
+          {
+            "type": "torus",
+            "name": "brass-locket-bezel",
+            "radius": 0.36,
+            "tube": 0.042,
+            "radialSegments": 12,
+            "tubularSegments": 36,
+            "position": [0, 0.4, 0],
+            "material": { "color": "#e5c16c", "roughness": 0.25, "metalness": 0.9 }
+          },
+          {
+            "type": "torus",
+            "name": "pendant-bail",
+            "radius": 0.07,
+            "tube": 0.02,
+            "position": [0, 0.82, 0],
+            "material": { "color": "#e5c16c", "roughness": 0.25, "metalness": 0.9 }
+          },
+          {
+            "type": "cylinder",
+            "name": "glass-lens-plate",
+            "radiusTop": 0.33,
+            "radiusBottom": 0.33,
+            "height": 0.032,
+            "radialSegments": 32,
+            "position": [0, 0.4, 0],
+            "rotation": [1.5708, 0, 0],
+            "material": {
+              "color": "#a5f3fc",
+              "emissive": "#0e7490",
+              "emissiveIntensity": 0.35,
+              "opacity": 0.45,
+              "roughness": 0.06,
+              "clearcoat": 1.0
+            }
+          },
+          {
+            "type": "torus",
+            "name": "outer-diatom-ring",
+            "radius": 0.26,
+            "tube": 0.022,
+            "position": [0, 0.4, 0],
+            "material": {
+              "color": "#5eead4",
+              "emissive": "#14b8a6",
+              "emissiveIntensity": 0.75,
+              "roughness": 0.12,
+              "clearcoat": 1.0
+            }
+          },
+          {
+            "type": "torus",
+            "name": "inner-diatom-ring",
+            "radius": 0.14,
+            "tube": 0.016,
+            "position": [0, 0.4, 0],
+            "material": {
+              "color": "#f0abfc",
+              "emissive": "#a855f7",
+              "emissiveIntensity": 0.72,
+              "roughness": 0.12
+            }
+          },
+          {
+            "type": "radialArray",
+            "name": "silica-spokes",
+            "count": 12,
+            "radius": 0.13,
+            "position": [0, 0.4, 0],
+            "rotation": [1.5708, 0, 0],
+            "children": [
+              {
+                "type": "box",
+                "width": 0.016,
+                "height": 0.018,
+                "depth": 0.24,
+                "material": {
+                  "color": "#fde047",
+                  "emissive": "#f59e0b",
+                  "emissiveIntensity": 0.65,
+                  "roughness": 0.16
+                }
+              }
+            ]
+          },
+          {
+            "type": "polyhedron",
+            "name": "opal-nucleus",
+            "shape": "icosahedron",
+            "radius": 0.068,
+            "position": [0, 0.4, 0],
+            "material": {
+              "color": "#fff7d6",
+              "emissive": "#fbbf24",
+              "emissiveIntensity": 0.9,
+              "roughness": 0.12,
+              "flatShading": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "petri-aurora",
+      "title": "荧光培养皿极光",
+      "note": "实验室恒温箱里最安静的一抹极光。\n\n谢谢你这一年耐心地陪我调试每一次切片、记录每一页手写观测笔记，让枯燥的数据都有了诗意。",
+      "wrapping": { "boxColor": "#164e4a", "ribbonColor": "#fde047", "pattern": "striped" },
+      "model": {
+        "kind": "procedural",
+        "idleAnimation": "bob",
+        "parts": [
+          {
+            "type": "cylinder",
+            "name": "dish-floor",
+            "radiusTop": 0.4,
+            "radiusBottom": 0.4,
+            "height": 0.036,
+            "radialSegments": 36,
+            "position": [0, 0.018, 0],
+            "material": {
+              "color": "#0e293b",
+              "roughness": 0.2,
+              "clearcoat": 0.9
+            }
+          },
+          {
+            "type": "cylinder",
+            "name": "glass-rim",
+            "radiusTop": 0.41,
+            "radiusBottom": 0.41,
+            "height": 0.14,
+            "radialSegments": 36,
+            "openEnded": true,
+            "position": [0, 0.08, 0],
+            "material": {
+              "color": "#bae6fd",
+              "opacity": 0.42,
+              "roughness": 0.06,
+              "clearcoat": 1.0,
+              "doubleSided": true
+            }
+          },
+          {
+            "type": "torus",
+            "name": "lip-ring",
+            "radius": 0.41,
+            "tube": 0.016,
+            "position": [0, 0.15, 0],
+            "rotation": [1.5708, 0, 0],
+            "material": {
+              "color": "#e0f2fe",
+              "emissive": "#38bdf8",
+              "emissiveIntensity": 0.45,
+              "roughness": 0.08
+            }
+          },
+          {
+            "type": "spiralArray",
+            "name": "bioluminescent-colonies",
+            "count": 16,
+            "turns": 2.1,
+            "radiusBottom": 0.3,
+            "radiusTop": 0.04,
+            "height": 0.14,
+            "scaleStart": 1.0,
+            "scaleEnd": 0.55,
+            "position": [0, 0.055, 0],
+            "children": [
+              {
+                "type": "polyhedron",
+                "shape": "dodecahedron",
+                "radius": 0.048,
+                "material": {
+                  "color": "#5eead4",
+                  "emissive": "#14b8a6",
+                  "emissiveIntensity": 0.85,
+                  "roughness": 0.15,
+                  "flatShading": true
+                }
+              }
+            ]
+          },
+          {
+            "type": "radialArray",
+            "name": "violet-spores",
+            "count": 6,
+            "radius": 0.2,
+            "position": [0, 0.08, 0],
+            "children": [
+              {
+                "type": "polyhedron",
+                "shape": "octahedron",
+                "radius": 0.055,
+                "material": {
+                  "color": "#f0abfc",
+                  "emissive": "#c084fc",
+                  "emissiveIntensity": 0.88,
+                  "roughness": 0.14,
+                  "flatShading": true
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "field-vial",
+      "title": "冬海浮游采样瓶",
+      "note": "从北纬六十度冬日海湾带回的一小瓶微光。\n\n晃一晃它，里面的硅藻星屑会慢慢旋成一片迷你雪景。圣诞快乐，我的最佳实验搭档。",
+      "wrapping": { "boxColor": "#1e2952", "ribbonColor": "#e6c373", "pattern": "foil" },
+      "model": {
+        "kind": "procedural",
+        "idleAnimation": "sway",
+        "parts": [
+          {
+            "type": "lathe",
+            "name": "glass-vial-shell",
+            "points": [
+              [0.0, 0.0],
+              [0.2, 0.0],
+              [0.23, 0.06],
+              [0.23, 0.4],
+              [0.12, 0.52],
+              [0.12, 0.62],
+              [0.145, 0.65],
+              [0.11, 0.65]
+            ],
+            "segments": 24,
+            "material": {
+              "color": "#d6f4ff",
+              "roughness": 0.06,
+              "opacity": 0.42,
+              "clearcoat": 1.0
+            }
+          },
+          {
+            "type": "cylinder",
+            "name": "seawater-core",
+            "radiusTop": 0.19,
+            "radiusBottom": 0.19,
+            "height": 0.34,
+            "radialSegments": 20,
+            "position": [0, 0.21, 0],
+            "material": {
+              "color": "#0ea5e9",
+              "emissive": "#0369a1",
+              "emissiveIntensity": 0.55,
+              "opacity": 0.56,
+              "roughness": 0.12
+            }
+          },
+          {
+            "type": "spiralArray",
+            "name": "suspended-diatom-sparkles",
+            "count": 10,
+            "turns": 1.7,
+            "radiusBottom": 0.12,
+            "radiusTop": 0.03,
+            "height": 0.26,
+            "scaleStart": 0.9,
+            "scaleEnd": 0.65,
+            "position": [0, 0.09, 0],
+            "children": [
+              {
+                "type": "polyhedron",
+                "shape": "octahedron",
+                "radius": 0.034,
+                "material": {
+                  "color": "#fef08a",
+                  "emissive": "#fbbf24",
+                  "emissiveIntensity": 0.95,
+                  "roughness": 0.14
+                }
+              }
+            ]
+          },
+          {
+            "type": "cylinder",
+            "name": "cork-stopper",
+            "radiusTop": 0.115,
+            "radiusBottom": 0.095,
+            "height": 0.14,
+            "radialSegments": 16,
+            "position": [0, 0.68, 0],
+            "material": { "color": "#b48352", "roughness": 0.88 }
+          },
+          {
+            "type": "torus",
+            "name": "brass-neck-wire",
+            "radius": 0.132,
+            "tube": 0.016,
+            "position": [0, 0.58, 0],
+            "rotation": [1.5708, 0, 0],
+            "material": { "color": "#e5be67", "roughness": 0.26, "metalness": 0.88 }
+          }
+        ]
+      }
+    }
+  ]
+}

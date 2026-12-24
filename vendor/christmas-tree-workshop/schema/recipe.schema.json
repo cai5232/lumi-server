@@ -1,0 +1,590 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://christmas-tree-workshop.dev/schema/recipe.schema.json",
+  "title": "Christmas Tree Workshop Recipe",
+  "description": "Declarative recipe describing a personalized offline 3D Christmas tree, scene atmosphere, custom wrapping, and original 3D gifts.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["meta", "gifts"],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "sender"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "subtitle": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "recipient": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "sender": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "dateLabel": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "locationLabel": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "language": { "type": "string", "enum": ["zh-Hans", "en", "ja"] },
+        "allowCustomize": { "type": "boolean" }
+      }
+    },
+    "scene": {
+      "type": "string",
+      "enum": [
+        "nordic-night",
+        "fireside-cabin",
+        "snowy-dawn",
+        "starlight-observatory",
+        "winter-garden",
+        "velvet-parlor"
+      ]
+    },
+    "tree": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "morphology": { "type": "string", "enum": ["classic", "lush", "slim", "alpine"] },
+        "height": { "type": "number", "minimum": 4.2, "maximum": 8.0 },
+        "tiers": { "type": "integer", "minimum": 5, "maximum": 12 },
+        "fullness": { "type": "number", "minimum": 0.7, "maximum": 1.35 },
+        "snowDusting": { "type": "number", "minimum": 0, "maximum": 1 },
+        "foliageColors": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": { "$ref": "#/$defs/hexColor" }
+        },
+        "trunkColor": { "$ref": "#/$defs/hexColor" },
+        "topper": { "type": "string", "enum": ["star", "snowflake", "crescent", "crystal", "bow"] },
+        "topperColor": { "$ref": "#/$defs/hexColor" },
+        "seed": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+        "body": { "$ref": "#/$defs/giftModel" },
+        "topperModel": { "$ref": "#/$defs/giftModel" },
+        "plinthModel": { "$ref": "#/$defs/giftModel" },
+        "giftMount": { "type": "string", "enum": ["hanging", "orbiting", "base-ring"] },
+        "envelopeProfile": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 48,
+          "items": { "$ref": "#/$defs/vec2" }
+        }
+      }
+    },
+    "lighting": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fairyLights": { "type": "boolean" },
+        "lightColors": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": { "$ref": "#/$defs/hexColor" }
+        },
+        "twinkleSpeed": { "type": "number", "minimum": 0, "maximum": 4 },
+        "garland": { "type": "boolean" },
+        "garlandColor": { "$ref": "#/$defs/hexColor" },
+        "exposure": { "type": "number", "minimum": 0.7, "maximum": 1.6 }
+      }
+    },
+    "decorations": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ornamentCount": { "type": "integer", "minimum": 0, "maximum": 120 },
+        "ornamentColors": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": { "$ref": "#/$defs/hexColor" }
+        },
+        "ornamentFinish": { "type": "string", "enum": ["vintage", "glossy", "matte", "frosted"] },
+        "snowfall": { "type": "boolean" },
+        "snowDensity": { "type": "integer", "minimum": 0, "maximum": 300 }
+      }
+    },
+    "wrapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "defaultPattern": { "type": "string", "enum": ["solid", "striped", "polka", "plaid", "foil"] },
+        "palette": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["boxColor", "ribbonColor"],
+            "properties": {
+              "boxColor": { "$ref": "#/$defs/hexColor" },
+              "ribbonColor": { "$ref": "#/$defs/hexColor" },
+              "pattern": { "type": "string", "enum": ["solid", "striped", "polka", "plaid", "foil"] }
+            }
+          }
+        }
+      }
+    },
+    "gifts": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": { "$ref": "#/$defs/gift" }
+    }
+  },
+  "$defs": {
+    "hexColor": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+    },
+    "vec2": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": { "type": "number" }
+    },
+    "vec3": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": { "type": "number" }
+    },
+    "scaleValue": {
+      "oneOf": [
+        { "type": "number", "exclusiveMinimum": 0, "maximum": 20 },
+        {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 20 }
+        }
+      ]
+    },
+    "material": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["color"],
+      "properties": {
+        "color": { "$ref": "#/$defs/hexColor" },
+        "roughness": { "type": "number", "minimum": 0, "maximum": 1 },
+        "metalness": { "type": "number", "minimum": 0, "maximum": 1 },
+        "emissive": { "$ref": "#/$defs/hexColor" },
+        "emissiveIntensity": { "type": "number", "minimum": 0, "maximum": 4 },
+        "opacity": { "type": "number", "minimum": 0.05, "maximum": 1 },
+        "transmission": { "type": "number", "minimum": 0, "maximum": 1 },
+        "ior": { "type": "number", "minimum": 1, "maximum": 2.33 },
+        "clearcoat": { "type": "number", "minimum": 0, "maximum": 1 },
+        "flatShading": { "type": "boolean" },
+        "doubleSided": { "type": "boolean" },
+        "vertexColors": { "type": "boolean" }
+      }
+    },
+    "modelNode": {
+      "type": "object",
+      "required": ["type"],
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "required": ["type", "children"],
+          "properties": {
+            "type": { "const": "group" },
+            "name": { "type": "string", "maxLength": 48 },
+            "position": { "$ref": "#/$defs/vec3" },
+            "rotation": { "$ref": "#/$defs/vec3" },
+            "scale": { "$ref": "#/$defs/scaleValue" },
+            "children": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 48,
+              "items": { "$ref": "#/$defs/modelNode" }
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["type", "count", "radius", "children"],
+          "properties": {
+            "type": { "const": "radialArray" },
+            "name": { "type": "string", "maxLength": 48 },
+            "position": { "$ref": "#/$defs/vec3" },
+            "rotation": { "$ref": "#/$defs/vec3" },
+            "scale": { "$ref": "#/$defs/scaleValue" },
+            "count": { "type": "integer", "minimum": 2, "maximum": 48 },
+            "radius": { "type": "number", "minimum": 0, "maximum": 10 },
+            "startAngle": { "type": "number" },
+            "arc": { "type": "number", "exclusiveMinimum": 0, "maximum": 6.29 },
+            "faceOutward": { "type": "boolean" },
+            "tilt": { "type": "number", "minimum": -3.15, "maximum": 3.15 },
+            "yStep": { "type": "number", "minimum": -2, "maximum": 2 },
+            "children": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 24,
+              "items": { "$ref": "#/$defs/modelNode" }
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["type", "count", "height", "radiusBottom", "radiusTop", "turns", "children"],
+          "properties": {
+            "type": { "const": "spiralArray" },
+            "name": { "type": "string", "maxLength": 48 },
+            "position": { "$ref": "#/$defs/vec3" },
+            "rotation": { "$ref": "#/$defs/vec3" },
+            "scale": { "$ref": "#/$defs/scaleValue" },
+            "count": { "type": "integer", "minimum": 2, "maximum": 120 },
+            "height": { "type": "number", "exclusiveMinimum": 0, "maximum": 12 },
+            "radiusBottom": { "type": "number", "minimum": 0, "maximum": 8 },
+            "radiusTop": { "type": "number", "minimum": 0, "maximum": 8 },
+            "turns": { "type": "number", "minimum": 0, "maximum": 24 },
+            "startAngle": { "type": "number" },
+            "scaleStart": { "type": "number", "exclusiveMinimum": 0, "maximum": 5 },
+            "scaleEnd": { "type": "number", "exclusiveMinimum": 0, "maximum": 5 },
+            "tiltOutward": { "type": "number", "minimum": -3.15, "maximum": 3.15 },
+            "faceOutward": { "type": "boolean" },
+            "children": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 24,
+              "items": { "$ref": "#/$defs/modelNode" }
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["type", "width", "height", "depth", "material"],
+          "properties": {
+            "type": { "const": "box" },
+            "name": { "type": "string", "maxLength": 48 },
+            "position": { "$ref": "#/$defs/vec3" },
+            "rotation": { "$ref": "#/$defs/vec3" },
+            "scale": { "$ref": "#/$defs/scaleValue" },
+            "width": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
+            "height": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
+            "depth": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
+            "widthSegments": { "type": "integer", "minimum": 1, "maximum": 16 },
+            "heightSegments": { "type": "integer", "minimum": 1, "maximum": 16 },
+            "depthSegments": { "type": "integer", "minimum": 1, "maximum": 16 },
+            "material": { "$ref": "#/$defs/material" }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["type", "radius", "material"],
+          "properties": {
+            "type": { "const": "sphere" },
+            "name": { "type": "string", "maxLength": 48 },
+            "position": { "$ref": "#/$defs/vec3" },
+            "rotation": { "$ref": "#/$defs/vec3" },
+            "scale": { "$ref": "#/$defs/scaleValue" },
+            "radius": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
+            "widthSegments": { "type": "integer", "minimum": 4, "maximum": 48 },
+            "heightSegments": { "type": "integer", "minimum": 3, "maximum": 32 },
+            "phiStart": { "type": "number" },
+            "phiLength": { "type": "number", "exclusiveMinimum": 0, "maximum": 6.29 },
+            "thetaStart": { "type": "number", "minimum": 0, "maximum": 3.15 },
+            "thetaLength": { "type": "number", "exclusiveMinimum": 0, "maximum": 3.15 },
+            "material": { "$ref": "#/$defs/material" }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["type", "rx", "ry", "rz", "material"],
+          "properties": {
+            "type": { "const": "ellipsoid" },
+            "name": { "type": "string", "maxLength": 48 },
+            "position": { "$ref": "#/$defs/vec3" },
+            "rotation": { "$ref": "#/$defs/vec3" },
+            "scale": { "$ref": "#/$defs/scaleValue" },
+            "rx": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
+            "ry": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
+            "rz": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
+            "segments": { "type": "integer", "minimum": 6, "maximum": 36 },
+            "material": { "$ref": "#/$defs/material" }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["type", "radiusTop", "radiusBottom", "height", "material"],
+          "properties": {
+            "type": { "const": "cylinder" },
+            "name": { "type": "string", "maxLength": 48 },
+            "position": { "$ref": "#/$defs/vec3" },
+            "rotation": { "$ref": "#/$defs/vec3" },
+            "scale": { "$ref": "#/$defs/scaleValue" },
+            "radiusTop": { "type": "number", "minimum": 0, "maximum": 10 },
+            "radiusBottom": { "type": "number", "minimum": 0, "maximum": 10 },
+            "height": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
+            "radialSegments": { "type": "integer", "minimum": 3, "maximum": 48 },
+            "openEnded": { "type": "boolean" },
+            "material": { "$ref": "#/$defs/material" }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["type", "radius", "height", "material"],
+          "properties": {
+            "type": { "const": "cone" },
+            "name": { "type": "string", "maxLength": 48 },
+            "position": { "$ref": "#/$defs/vec3" },
+            "rotation": { "$ref": "#/$defs/vec3" },
+            "scale": { "$ref": "#/$defs/scaleValue" },
+            "radius": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
+            "height": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
+            "radialSegments": { "type": "integer", "minimum": 3, "maximum": 48 },
+            "openEnded": { "type": "boolean" },
+            "material": { "$ref": "#/$defs/material" }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["type", "radius", "length", "material"],
+          "properties": {
+            "type": { "const": "capsule" },
+            "name": { "type": "string", "maxLength": 48 },
+            "position": { "$ref": "#/$defs/vec3" },
+            "rotation": { "$ref": "#/$defs/vec3" },
+            "scale": { "$ref": "#/$defs/scaleValue" },
+            "radius": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
+            "length": { "type": "number", "minimum": 0, "maximum": 10 },
+            "capSegments": { "type": "integer", "minimum": 2, "maximum": 16 },
+            "radialSegments": { "type": "integer", "minimum": 4, "maximum": 32 },
+            "material": { "$ref": "#/$defs/material" }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["type", "radius", "tube", "material"],
+          "properties": {
+            "type": { "const": "torus" },
+            "name": { "type": "string", "maxLength": 48 },
+            "position": { "$ref": "#/$defs/vec3" },
+            "rotation": { "$ref": "#/$defs/vec3" },
+            "scale": { "$ref": "#/$defs/scaleValue" },
+            "radius": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
+            "tube": { "type": "number", "exclusiveMinimum": 0, "maximum": 5 },
+            "radialSegments": { "type": "integer", "minimum": 4, "maximum": 32 },
+            "tubularSegments": { "type": "integer", "minimum": 6, "maximum": 64 },
+            "arc": { "type": "number", "exclusiveMinimum": 0, "maximum": 6.29 },
+            "material": { "$ref": "#/$defs/material" }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["type", "radius", "tube", "material"],
+          "properties": {
+            "type": { "const": "torusKnot" },
+            "name": { "type": "string", "maxLength": 48 },
+            "position": { "$ref": "#/$defs/vec3" },
+            "rotation": { "$ref": "#/$defs/vec3" },
+            "scale": { "$ref": "#/$defs/scaleValue" },
+            "radius": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
+            "tube": { "type": "number", "exclusiveMinimum": 0, "maximum": 5 },
+            "tubularSegments": { "type": "integer", "minimum": 12, "maximum": 96 },
+            "radialSegments": { "type": "integer", "minimum": 4, "maximum": 24 },
+            "p": { "type": "integer", "minimum": 1, "maximum": 8 },
+            "q": { "type": "integer", "minimum": 1, "maximum": 8 },
+            "material": { "$ref": "#/$defs/material" }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["type", "shape", "radius", "material"],
+          "properties": {
+            "type": { "const": "polyhedron" },
+            "name": { "type": "string", "maxLength": 48 },
+            "position": { "$ref": "#/$defs/vec3" },
+            "rotation": { "$ref": "#/$defs/vec3" },
+            "scale": { "$ref": "#/$defs/scaleValue" },
+            "shape": { "type": "string", "enum": ["icosahedron", "dodecahedron", "octahedron", "tetrahedron"] },
+            "radius": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
+            "detail": { "type": "integer", "minimum": 0, "maximum": 3 },
+            "material": { "$ref": "#/$defs/material" }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["type", "points", "material"],
+          "properties": {
+            "type": { "const": "lathe" },
+            "name": { "type": "string", "maxLength": 48 },
+            "position": { "$ref": "#/$defs/vec3" },
+            "rotation": { "$ref": "#/$defs/vec3" },
+            "scale": { "$ref": "#/$defs/scaleValue" },
+            "points": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 64,
+              "items": { "$ref": "#/$defs/vec2" }
+            },
+            "segments": { "type": "integer", "minimum": 6, "maximum": 48 },
+            "phiStart": { "type": "number" },
+            "phiLength": { "type": "number", "exclusiveMinimum": 0, "maximum": 6.29 },
+            "material": { "$ref": "#/$defs/material" }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["type", "outline", "depth", "material"],
+          "properties": {
+            "type": { "const": "extrude" },
+            "name": { "type": "string", "maxLength": 48 },
+            "position": { "$ref": "#/$defs/vec3" },
+            "rotation": { "$ref": "#/$defs/vec3" },
+            "scale": { "$ref": "#/$defs/scaleValue" },
+            "outline": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 128,
+              "items": { "$ref": "#/$defs/vec2" }
+            },
+            "holes": {
+              "type": "array",
+              "maxItems": 8,
+              "items": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 64,
+                "items": { "$ref": "#/$defs/vec2" }
+              }
+            },
+            "depth": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
+            "bevel": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "thickness": { "type": "number", "minimum": 0, "maximum": 2 },
+                "size": { "type": "number", "minimum": 0, "maximum": 2 },
+                "segments": { "type": "integer", "minimum": 1, "maximum": 6 }
+              }
+            },
+            "curveSegments": { "type": "integer", "minimum": 4, "maximum": 32 },
+            "material": { "$ref": "#/$defs/material" }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["type", "points", "radius", "material"],
+          "properties": {
+            "type": { "const": "tube" },
+            "name": { "type": "string", "maxLength": 48 },
+            "position": { "$ref": "#/$defs/vec3" },
+            "rotation": { "$ref": "#/$defs/vec3" },
+            "scale": { "$ref": "#/$defs/scaleValue" },
+            "points": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 64,
+              "items": { "$ref": "#/$defs/vec3" }
+            },
+            "radius": { "type": "number", "exclusiveMinimum": 0, "maximum": 2 },
+            "tubularSegments": { "type": "integer", "minimum": 4, "maximum": 96 },
+            "radialSegments": { "type": "integer", "minimum": 3, "maximum": 24 },
+            "closed": { "type": "boolean" },
+            "material": { "$ref": "#/$defs/material" }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["type", "vertices", "material"],
+          "properties": {
+            "type": { "const": "mesh" },
+            "name": { "type": "string", "maxLength": 48 },
+            "position": { "$ref": "#/$defs/vec3" },
+            "rotation": { "$ref": "#/$defs/vec3" },
+            "scale": { "$ref": "#/$defs/scaleValue" },
+            "vertices": {
+              "type": "array",
+              "minItems": 9,
+              "maxItems": 18000,
+              "items": { "type": "number" }
+            },
+            "indices": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 36000,
+              "items": { "type": "integer", "minimum": 0 }
+            },
+            "normals": {
+              "type": "array",
+              "minItems": 9,
+              "maxItems": 18000,
+              "items": { "type": "number" }
+            },
+            "colors": {
+              "type": "array",
+              "minItems": 9,
+              "maxItems": 18000,
+              "items": { "type": "number", "minimum": 0, "maximum": 1 }
+            },
+            "material": { "$ref": "#/$defs/material" }
+          }
+        }
+      ]
+    },
+    "giftModel": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "parts"],
+          "properties": {
+            "kind": { "const": "procedural" },
+            "parts": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 64,
+              "items": { "$ref": "#/$defs/modelNode" }
+            },
+            "idleAnimation": { "type": "string", "enum": ["spin", "bob", "sway", "pulse", "none"] },
+            "scale": { "type": "number", "exclusiveMinimum": 0, "maximum": 4 },
+            "rotation": { "$ref": "#/$defs/vec3" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {
+            "kind": { "const": "glb" },
+            "src": { "type": "string", "minLength": 1, "maxLength": 240 },
+            "dataBase64": { "type": "string", "minLength": 16, "maxLength": 6000000 },
+            "idleAnimation": { "type": "string", "enum": ["spin", "bob", "sway", "pulse", "none"] },
+            "scale": { "type": "number", "exclusiveMinimum": 0, "maximum": 4 },
+            "rotation": { "$ref": "#/$defs/vec3" }
+          }
+        }
+      ]
+    },
+    "gift": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "note", "model"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_-]{1,40}$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "note": { "type": "string", "minLength": 1, "maxLength": 1800 },
+        "wrapping": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "boxColor": { "$ref": "#/$defs/hexColor" },
+            "ribbonColor": { "$ref": "#/$defs/hexColor" },
+            "pattern": { "type": "string", "enum": ["solid", "striped", "polka", "plaid", "foil"] },
+            "size": { "type": "number", "minimum": 0.34, "maximum": 0.66 }
+          }
+        },
+        "placement": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "angle": { "type": "number", "minimum": -6.29, "maximum": 6.29 },
+            "y": { "type": "number", "minimum": 1.1, "maximum": 6.8 },
+            "pinned": { "type": "boolean" }
+          }
+        },
+        "model": { "$ref": "#/$defs/giftModel" }
+      }
+    }
+  }
+}

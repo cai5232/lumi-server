@@ -1,3 +1,5 @@
+import {createChristmasTree,christmasTreeTools} from './christmas-tree.js';
+import {createChatPlay,createChatPlayRoute,chatPlayTools,emojiOnlyReply} from './chat-play.js';
 import {createMoonFelt, moonFeltTools, moonFeltToolNames} from './moon-felt.js';
 import { planMemoryRecall, selectMemoryAdditions } from './memory-recall-policy.js';
 import { memoryHighlightsForInput } from './memory-highlights.js';
@@ -255,6 +257,9 @@ const healthThreadReader = createRevisionProjection(threadPath, readThreads, thr
 });
 const lightInteractions = createLightInteractions(dataDir);
 const interactionTurnThreads = new Map();
+const christmasTree=createChristmasTree(join(dataDir,'christmas-tree'));
+const chatPlay=createChatPlay(dataDir);
+const chatPlayRoute=createChatPlayRoute(chatPlay,{authorized:pushRequestAuthorized,readBody:limitedJSONBody,send});
 const lightInteractionRoute = createLightInteractionRoute({store:lightInteractions,readThread:id=>chatHistoryReader.thread(id),authorized:pushRequestAuthorized,readBody:req=>limitedJSONBody(req,32768),send});
 const manualCompactionJobs = createManualCompactionJobs(join(dataDir, "manual-compaction-jobs"));
 const emotionStatePath = join(dataDir, "emotion-state.json");
@@ -2559,6 +2564,14 @@ async function callModel({ messages, harnessContext = null, maxOutputTokens, use
       }
     }
   }
+  if(mcpThreadId && !singleAttempt){
+    for(const tool of [...christmasTreeTools,...chatPlayTools]) mcpTools.push({type:"function",function:{name:tool.name,description:tool.description,parameters:tool.inputSchema}});
+    for(const tool of christmasTreeTools)mcpToolMap.set(tool.name,{tool,christmasTree:true,allowWrite:true,execute:args=>christmasTree.execute(mcpThreadId,args)});
+    for(const tool of chatPlayTools)mcpToolMap.set(tool.name,{tool,chatPlay:true,allowWrite:true,execute:async args=>{
+      const thread=interactionTurnThreads.get(mcpThreadId);if(!thread)throw new Error('rewrite_requires_chat_turn');
+      return chatPlay.rewrite(thread,args);
+    }});
+  }
   if (mcpThreadId && !singleAttempt && moonFelt.enabled) {
     for (const tool of moonFeltTools) {
       mcpToolMap.set(tool.name,{tool,moonFelt:true,allowWrite:true,execute:args=>moonFelt.execute(mcpThreadId,tool.name,args)});
@@ -2700,7 +2713,7 @@ async function callModel({ messages, harnessContext = null, maxOutputTokens, use
     if (tagActionOut) tagActionOut.executors = new Map(tagActionDocs.map(doc => [doc.name, mcpToolMap.get(doc.name).execute]));
   }
   const anthropicLocalTools = nativeAnthropic && mcpRound < 4
-    ? mcpTools.filter(({ function: tool }) => nativeKimiCache || customProvider?.apiFormat === "anthropic" || mcpToolMap.get(tool.name)?.server?.id === ENGAWA_SERVER_ID || mcpToolMap.get(tool.name)?.engawaPhoto || mcpToolMap.get(tool.name)?.chibi || mcpToolMap.get(tool.name)?.hereabouts || mcpToolMap.get(tool.name)?.eventide || mcpToolMap.get(tool.name)?.postcards || mcpToolMap.get(tool.name)?.memeRadar || mcpToolMap.get(tool.name)?.dreamvault || mcpToolMap.get(tool.name)?.winterRoom || mcpToolMap.get(tool.name)?.moonFelt || mcpToolMap.get(tool.name)?.icloudCalendar || mcpToolMap.get(tool.name)?.tool?.name === "surf_web_and_save" || mcpToolMap.get(tool.name)?.visualMemory || mcpToolMap.get(tool.name)?.appControlTool || mcpToolMap.get(tool.name)?.lubdubTool || mcpToolMap.get(tool.name)?.lightInteractionTool || mcpToolMap.get(tool.name)?.friendCircleTool || mcpToolMap.get(tool.name)?.nativeAlarmTool)
+    ? mcpTools.filter(({ function: tool }) => nativeKimiCache || customProvider?.apiFormat === "anthropic" || mcpToolMap.get(tool.name)?.server?.id === ENGAWA_SERVER_ID || mcpToolMap.get(tool.name)?.engawaPhoto || mcpToolMap.get(tool.name)?.chibi || mcpToolMap.get(tool.name)?.hereabouts || mcpToolMap.get(tool.name)?.eventide || mcpToolMap.get(tool.name)?.postcards || mcpToolMap.get(tool.name)?.memeRadar || mcpToolMap.get(tool.name)?.dreamvault || mcpToolMap.get(tool.name)?.winterRoom || mcpToolMap.get(tool.name)?.moonFelt || mcpToolMap.get(tool.name)?.christmasTree || mcpToolMap.get(tool.name)?.chatPlay || mcpToolMap.get(tool.name)?.icloudCalendar || mcpToolMap.get(tool.name)?.tool?.name === "surf_web_and_save" || mcpToolMap.get(tool.name)?.visualMemory || mcpToolMap.get(tool.name)?.appControlTool || mcpToolMap.get(tool.name)?.lubdubTool || mcpToolMap.get(tool.name)?.lightInteractionTool || mcpToolMap.get(tool.name)?.friendCircleTool || mcpToolMap.get(tool.name)?.nativeAlarmTool)
       .map(({ function: tool }) => ({ name: tool.name, description: tool.description, input_schema: tool.parameters }))
     : [];
   if (isHarness) {
@@ -3942,8 +3955,9 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
   const interactionContext = !callMode && !desktopCompanion ? await lightInteractions.context(thread) : {content:'',batchId:null};
   const interactionNotice = !callMode && !desktopCompanion ? '\n<interaction_message_ids>'+JSON.stringify({current_user_message_id:incomingUserMessage?.id||null,recent_messages:relevantMessages.slice(-12).map(m=>({message_id:m.id,role:m.role})),...(interactionJob?{deferred_job:interactionJob.id,batch_id:interactionJob.batchId,note:interactionJob.note,notice:'这是先前安排的稍后回复任务，用当前会话理解；没有新的用户发言。'}:{})}).replaceAll('<','\\u003c')+'</interaction_message_ids>' : '';
   const messageDeliveryContext = await messageBlocks.context(thread.id);
+  const chatPlayContext = !callMode && !desktopCompanion ? await chatPlay.context(interactionThread) : '';
   const postcardContext = thread?.id ? await postcards.context(thread.id).catch(()=>null) : null;
-  const userModelContent = withUserMessageTimestamp(incomingAlreadyInHistory ? null : incomingUserMessage, `${systemContext}${hereaboutsContext}${friendCircleDirective}${widgetDirective}${emotionDirective}\n\n${liveAttentionContext.content}\n${sleepingMessages}${capsuleDelivery?.content || ""}${proactiveDirective}${autonomousMailDirective}${phoneActivityDirective}${sentinelActionRule}${engawaDirective}${nativeAlarmState}${alarmDirective}${calendarDirective}${appControlState}${nativeLockDirective}\n${commandFeedbackContext}${desktopContext}\n\n${input}${postcardContext?.content || ""}${selectedDreamContext?.content || ""}${messageDeliveryContext}${interactionContext.content}${interactionNotice}${incrementalFailures.content}${keepsakeDirective}${wakeSceneDirective ? "\n" + wakeSceneDirective : ""}`);
+  const userModelContent = withUserMessageTimestamp(incomingAlreadyInHistory ? null : incomingUserMessage, `${systemContext}${hereaboutsContext}${friendCircleDirective}${widgetDirective}${emotionDirective}\n\n${liveAttentionContext.content}\n${sleepingMessages}${capsuleDelivery?.content || ""}${proactiveDirective}${autonomousMailDirective}${phoneActivityDirective}${sentinelActionRule}${engawaDirective}${nativeAlarmState}${alarmDirective}${calendarDirective}${appControlState}${nativeLockDirective}\n${commandFeedbackContext}${desktopContext}\n\n${input}${postcardContext?.content || ""}${selectedDreamContext?.content || ""}${messageDeliveryContext}${chatPlayContext}${interactionContext.content}${interactionNotice}${incrementalFailures.content}${keepsakeDirective}${wakeSceneDirective ? "\n" + wakeSceneDirective : ""}`);
   let cacheSystem = summary ? `${system}\n\n${summary}` : system;
   // When a keepalive has already extended the cache through the exact previous
   // assistant block, reuse that serialized prefix verbatim. Rebuilding it from
@@ -4201,6 +4215,9 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
   if (kimiHarnessConfig.noSleepNagEnabled) assertNoSleepNag([content, photoCard?.htmlContent || htmlBlock?.htmlContent, speechText].filter(Boolean).join("\n"), sleepNagUserText);
   // Output only fully parsed, privacy-filtered and sleep-hook-validated text.
   // Memory writes and session bookkeeping still finish before the final receipt.
+  const emojiOnly = !callMode && !desktopCompanion && (await chatPlay.status(thread.id)).emojiOnly;
+  if(emojiOnly) content=emojiOnlyReply(content);
+  if(emojiOnly && sentinelDecision && ["phone","screen"].includes(sentinelDecision.action)) sentinelDecision.action="message";
   if (onVisibleText) await onVisibleText(extractDialMarker(content).content);
   const alreadyWrittenMemory = toolCalls.some(t => t.name === "memory_write" && t.succeeded && (() => { try { return JSON.parse(t.arguments).content === memoryContent; } catch { return false; } })());
   const memorySaved = alreadyWrittenMemory || (memoryContent ? await writeMemory(memoryContent, thread.id) : false);
@@ -4228,7 +4245,7 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
   if (selectedDreamContext) dreamvault.commitContext(thread.id, selectedDreamContext.receipt);
   // 给前端「想到了什么」气泡：联想命中（逐字窗口）+ 本轮直接检索到的记忆原文。
   const memoryHighlights = memoryHighlightsForInput({ requestContent, memories, assocBlock, assocItem, photoText: visualExtra.text });
-  return { harnessReceipt: proactive && customProvider?.runtime === "kimi-harness" ? harnessTurn?.receipt : null, silentWake, requestFailureIDs: ["kimi-harness", "kimi-acp"].includes(customProvider?.runtime) ? incrementalFailures.ids : failureTimeline.flatMap(failure => failure.ids), commandFeedbackIDs: commandFeedback.map(item => item.id), content, thinking, toolCalls, htmlContent: photoCard?.htmlContent || htmlBlock?.htmlContent || null, htmlTitle: photoCard?.htmlTitle || htmlBlock?.htmlTitle || null, memorySaved, memoryHighlights, speechText, optionItems, callDecision, callUserText, sentinelDecision, emotionUpdate, galleryCollection, diaryEntry, diaryAction, promiseAlarmDecision, calendarEvents, modelContent: safeModelContent, userModelContent: requestContent, cacheSystem, cacheRequestStartedAt, cacheKeepaliveMessages, cacheContinuity, measuredInputTokens, compactionApplied, compactionDirectivePresent: false, _assoc: assocResult ? { scope: assocResult.scope, item: assocItem, userText: assocLatestText } : null };
+  return { emojiOnly, harnessReceipt: proactive && customProvider?.runtime === "kimi-harness" ? harnessTurn?.receipt : null, silentWake, requestFailureIDs: ["kimi-harness", "kimi-acp"].includes(customProvider?.runtime) ? incrementalFailures.ids : failureTimeline.flatMap(failure => failure.ids), commandFeedbackIDs: commandFeedback.map(item => item.id), content, thinking, toolCalls, htmlContent: emojiOnly ? null : photoCard?.htmlContent || htmlBlock?.htmlContent || null, htmlTitle: photoCard?.htmlTitle || htmlBlock?.htmlTitle || null, memorySaved, memoryHighlights, speechText: emojiOnly ? '' : speechText, optionItems: emojiOnly ? [] : optionItems, callDecision, callUserText, sentinelDecision, emotionUpdate, galleryCollection: emojiOnly ? null : galleryCollection, diaryEntry, diaryAction, promiseAlarmDecision, calendarEvents, modelContent: safeModelContent, userModelContent: requestContent, cacheSystem, cacheRequestStartedAt, cacheKeepaliveMessages, cacheContinuity, measuredInputTokens, compactionApplied, compactionDirectivePresent: false, _assoc: assocResult ? { scope: assocResult.scope, item: assocItem, userText: assocLatestText } : null };
 }
 
 async function checkCacheKeepalive() {
@@ -4983,7 +5000,7 @@ async function executeLubdubTool(name, args, { signal } = {}) {
   return { ...metadata, content: result.content, replies: (result.replies || []).slice(-4) };
 }
 
-const companionPages = createCompanionPages({ authorized: pushRequestAuthorized, localHandlers: {"winter-room": createWinterRoomPage(winterRoom),"moon-felt":moonFelt.page} });
+const companionPages = createCompanionPages({ authorized: pushRequestAuthorized, localHandlers: {"christmas-tree":christmasTree.page,"winter-room": createWinterRoomPage(winterRoom),"moon-felt":moonFelt.page} });
 
 async function proxyLubdub(req, res, url) {
   res.setHeader("cache-control", "no-store");
@@ -5056,6 +5073,7 @@ const server = createServer(async (req, res) => {
     if (await memoryDashboardRoute(req, res, url)) return;
     if (await lightInteractionRoute(req,res,url)) return;
     if (await messageBlockRoute(req, res, url)) return;
+    if (await chatPlayRoute(req, res, url)) return;
     if (url.pathname === '/v1/push/identity' && req.method === 'PUT') {
       if (!pushRequestAuthorized(req)) return send(res, 401, { error: 'unauthorized' });
       const input = await limitedJSONBody(req, 720000);
@@ -7208,13 +7226,13 @@ const server = createServer(async (req, res) => {
       // Explicit voice requests should create audio even if the model answers
       // naturally without emitting the optional <speech> marker.
       const speechText = generated.speechText || (claimsSpeechWasSent || explicitlyRequestedVoice ? visibleContent : "");
-      if (input.tts?.enabled && speechText && !generated.htmlContent) {
+      if (input.tts?.enabled && speechText && !generated.htmlContent && !generated.emojiOnly) {
         try { speech = await synthesizeSpeech(speechText, input.tts); }
         catch (error) {
           speechError = (error.message || String(error)).slice(0, 300);
           console.warn(`speech synthesis failed: ${speechError}`);
         }
-      } else if ((claimsSpeechWasSent || explicitlyRequestedVoice) && !input.tts?.enabled) {
+      } else if ((claimsSpeechWasSent || explicitlyRequestedVoice) && !input.tts?.enabled && !generated.emojiOnly) {
         speechError = "语音功能未开启，无法生成音频";
       }
       const assistantMessage = {

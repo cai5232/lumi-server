@@ -1,0 +1,306 @@
+{
+  "schemaVersion": "1.0",
+  "meta": {
+    "title": "Clara's Fireside Tree",
+    "subtitle": "Four Handcrafted Keepsakes by the Hearth",
+    "recipient": "Clara",
+    "sender": "Rowan",
+    "dateLabel": "DEC 2026",
+    "locationLabel": "HEARTHSIDE",
+    "language": "en",
+    "allowCustomize": true
+  },
+  "scene": "fireside-cabin",
+  "tree": {
+    "morphology": "lush",
+    "height": 5.9,
+    "tiers": 9,
+    "fullness": 1.06,
+    "snowDusting": 0.15,
+    "topper": "star",
+    "seed": 122502
+  },
+  "lighting": {
+    "fairyLights": true,
+    "twinkleSpeed": 0.9,
+    "garland": true
+  },
+  "decorations": {
+    "ornamentCount": 48,
+    "ornamentFinish": "vintage",
+    "snowfall": true,
+    "snowDensity": 75
+  },
+  "gifts": [
+    {
+      "id": "porcelain-teapot",
+      "title": "Porcelain Teapot",
+      "note": "For every rainy Sunday afternoon when you put the kettle on before we even took off our coats.\n\nMay next winter always greet you with warm bergamot tea and a quiet chair by the fire.",
+      "wrapping": {
+        "boxColor": "#8e282e",
+        "ribbonColor": "#f0cc7a",
+        "pattern": "plaid"
+      },
+      "model": {
+        "kind": "procedural",
+        "idleAnimation": "spin",
+        "parts": [
+          {
+            "type": "lathe",
+            "name": "pot-body",
+            "points": [
+              [0.0, 0.0],
+              [0.18, 0.0],
+              [0.29, 0.12],
+              [0.31, 0.25],
+              [0.24, 0.37],
+              [0.15, 0.42],
+              [0.17, 0.46],
+              [0.14, 0.47]
+            ],
+            "segments": 28,
+            "material": { "color": "#f4ece0", "roughness": 0.22, "metalness": 0.05, "clearcoat": 0.85 }
+          },
+          {
+            "type": "sphere",
+            "name": "lid-knob",
+            "radius": 0.045,
+            "position": [0, 0.51, 0],
+            "material": { "color": "#d8ae58", "roughness": 0.28, "metalness": 0.78 }
+          },
+          {
+            "type": "tube",
+            "name": "teapot-spout",
+            "points": [
+              [0.26, 0.17, 0],
+              [0.39, 0.24, 0],
+              [0.44, 0.38, 0],
+              [0.48, 0.43, 0]
+            ],
+            "radius": 0.036,
+            "material": { "color": "#f4ece0", "roughness": 0.22, "clearcoat": 0.85 }
+          },
+          {
+            "type": "tube",
+            "name": "teapot-handle",
+            "points": [
+              [-0.22, 0.36, 0],
+              [-0.41, 0.38, 0],
+              [-0.43, 0.22, 0],
+              [-0.27, 0.14, 0]
+            ],
+            "radius": 0.028,
+            "material": { "color": "#d8ae58", "roughness": 0.32, "metalness": 0.72 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "storm-lantern",
+      "title": "Brass Storm Lantern",
+      "note": "You always joke that getting slightly lost on an evening walk is the best way to discover a bakery.\n\nHere is a pocket-sized lantern to keep the trail glowing—wherever the next detour leads.",
+      "wrapping": {
+        "boxColor": "#2d5240",
+        "ribbonColor": "#e9c372",
+        "pattern": "solid"
+      },
+      "model": {
+        "kind": "procedural",
+        "idleAnimation": "bob",
+        "parts": [
+          {
+            "type": "cylinder",
+            "name": "lantern-base",
+            "radiusTop": 0.2,
+            "radiusBottom": 0.24,
+            "height": 0.1,
+            "position": [0, 0.05, 0],
+            "material": { "color": "#b88a44", "roughness": 0.34, "metalness": 0.78 }
+          },
+          {
+            "type": "cylinder",
+            "name": "amber-glass",
+            "radiusTop": 0.15,
+            "radiusBottom": 0.16,
+            "height": 0.34,
+            "position": [0, 0.27, 0],
+            "material": {
+              "color": "#ffdf9e",
+              "emissive": "#ff9e3b",
+              "emissiveIntensity": 0.85,
+              "roughness": 0.18,
+              "opacity": 0.86
+            }
+          },
+          {
+            "type": "cone",
+            "name": "lantern-hood",
+            "radius": 0.23,
+            "height": 0.16,
+            "position": [0, 0.51, 0],
+            "material": { "color": "#9c7036", "roughness": 0.36, "metalness": 0.75 }
+          },
+          {
+            "type": "torus",
+            "name": "carry-ring",
+            "radius": 0.09,
+            "tube": 0.015,
+            "position": [0, 0.63, 0],
+            "material": { "color": "#dfba68", "roughness": 0.28, "metalness": 0.85 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "wooden-train",
+      "title": "Toy Wooden Locomotive",
+      "note": "Remember waiting out that December snowstorm at the little mountain station while sharing roasted chestnuts?\n\nI carved a tiny red-and-brass train to celebrate every unhurried journey.",
+      "wrapping": {
+        "boxColor": "#d89b52",
+        "ribbonColor": "#7a2528",
+        "pattern": "striped"
+      },
+      "model": {
+        "kind": "procedural",
+        "idleAnimation": "spin",
+        "parts": [
+          {
+            "type": "box",
+            "name": "chassis",
+            "width": 0.72,
+            "height": 0.08,
+            "depth": 0.28,
+            "position": [0, 0.11, 0],
+            "material": { "color": "#4f2d1f", "roughness": 0.75 }
+          },
+          {
+            "type": "cylinder",
+            "name": "boiler",
+            "radiusTop": 0.11,
+            "radiusBottom": 0.11,
+            "height": 0.42,
+            "position": [0.1, 0.24, 0],
+            "rotation": [0, 0, 1.5708],
+            "material": { "color": "#a82e36", "roughness": 0.42, "metalness": 0.18 }
+          },
+          {
+            "type": "box",
+            "name": "cab",
+            "width": 0.24,
+            "height": 0.3,
+            "depth": 0.26,
+            "position": [-0.2, 0.29, 0],
+            "material": { "color": "#295240", "roughness": 0.55 }
+          },
+          {
+            "type": "cylinder",
+            "name": "smokestack",
+            "radiusTop": 0.048,
+            "radiusBottom": 0.032,
+            "height": 0.16,
+            "position": [0.22, 0.39, 0],
+            "material": { "color": "#e2bc68", "roughness": 0.3, "metalness": 0.8 }
+          },
+          {
+            "type": "cylinder",
+            "name": "wheel-fl",
+            "radiusTop": 0.075,
+            "radiusBottom": 0.075,
+            "height": 0.04,
+            "position": [0.2, 0.075, 0.15],
+            "rotation": [1.5708, 0, 0],
+            "material": { "color": "#e2bc68", "roughness": 0.35, "metalness": 0.72 }
+          },
+          {
+            "type": "cylinder",
+            "name": "wheel-fr",
+            "radiusTop": 0.075,
+            "radiusBottom": 0.075,
+            "height": 0.04,
+            "position": [0.2, 0.075, -0.15],
+            "rotation": [1.5708, 0, 0],
+            "material": { "color": "#e2bc68", "roughness": 0.35, "metalness": 0.72 }
+          },
+          {
+            "type": "cylinder",
+            "name": "wheel-rl",
+            "radiusTop": 0.095,
+            "radiusBottom": 0.095,
+            "height": 0.04,
+            "position": [-0.18, 0.095, 0.15],
+            "rotation": [1.5708, 0, 0],
+            "material": { "color": "#e2bc68", "roughness": 0.35, "metalness": 0.72 }
+          },
+          {
+            "type": "cylinder",
+            "name": "wheel-rr",
+            "radiusTop": 0.095,
+            "radiusBottom": 0.095,
+            "height": 0.04,
+            "position": [-0.18, 0.095, -0.15],
+            "rotation": [1.5708, 0, 0],
+            "material": { "color": "#e2bc68", "roughness": 0.35, "metalness": 0.72 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "starlight-compass",
+      "title": "Starlight Compass",
+      "note": "No matter how busy the calendar gets, this little brass compass always points toward curiosity.\n\nMerry Christmas, Clara!",
+      "wrapping": {
+        "boxColor": "#e8d9bd",
+        "ribbonColor": "#993232",
+        "pattern": "polka"
+      },
+      "model": {
+        "kind": "procedural",
+        "idleAnimation": "sway",
+        "rotation": [0.45, 0, 0],
+        "parts": [
+          {
+            "type": "cylinder",
+            "name": "compass-body",
+            "radiusTop": 0.32,
+            "radiusBottom": 0.32,
+            "height": 0.08,
+            "radialSegments": 32,
+            "material": { "color": "#d8ae58", "roughness": 0.28, "metalness": 0.85 }
+          },
+          {
+            "type": "cylinder",
+            "name": "dial-face",
+            "radiusTop": 0.27,
+            "radiusBottom": 0.27,
+            "height": 0.086,
+            "radialSegments": 32,
+            "material": { "color": "#1c2d3d", "roughness": 0.45, "metalness": 0.2 }
+          },
+          {
+            "type": "extrude",
+            "name": "compass-needle",
+            "outline": [
+              [0, 0.22],
+              [0.045, 0.0],
+              [0, -0.22],
+              [-0.045, 0.0]
+            ],
+            "depth": 0.025,
+            "position": [0, 0.06, 0],
+            "rotation": [1.5708, 0, 0.35],
+            "material": { "color": "#d94b4b", "roughness": 0.32, "metalness": 0.55 }
+          },
+          {
+            "type": "torus",
+            "name": "pendant-loop",
+            "radius": 0.065,
+            "tube": 0.014,
+            "position": [0, 0, -0.37],
+            "rotation": [1.5708, 0, 0],
+            "material": { "color": "#e8c474", "roughness": 0.25, "metalness": 0.88 }
+          }
+        ]
+      }
+    }
+  ]
+}

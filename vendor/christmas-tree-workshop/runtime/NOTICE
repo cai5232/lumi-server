@@ -1,0 +1,49 @@
+Christmas Tree Workshop — Third-Party Attributions
+
+Each generated offline HTML file embeds this notice along with the full license
+texts of all bundled runtime libraries under <template id="third-party-notices">.
+
+Runtime Dependencies (bundled into offline HTML):
+- three (MIT License) — Copyright © 2010-2025 three.js authors
+  https://github.com/mrdoob/three.js
+  Includes Three.js addons: GLTFLoader, GLTFExporter, RoomEnvironment.
+
+Build & Packaging Dependencies (used during development/packaging):
+- fflate (MIT License, bundled in three/addons/libs/fflate.module.js) — Copyright (c) 2023 Arjun Barrett
+- vite (MIT License) — Copyright (c) 2019-present Evan You & Vite Contributors
+- vite-plugin-singlefile (MIT License) — Copyright (c) 2020 Richard Tallent
+- esbuild (MIT License) — Copyright (c) 2020 Evan Wallace
+- typescript (Apache-2.0 License) — Copyright (c) Microsoft Corporation
+- ajv / ajv-formats (MIT License) — Copyright (c) Evgeny Poberezkin
+
+Inspiration Acknowledgement:
+The agent-skill philosophy, offline single-file gift delivery, and standalone
+zero-dependency packaging workflow were inspired by Cookie Tin
+(https://github.com/3lmglow/cookie-tin, MIT License).
+
+The license for Christmas Tree Workshop itself is in LICENSE.
+Third-party names are provided for attribution and identification, not endorsement.
+
+
+--- three (MIT License) ---
+The MIT License
+
+Copyright © 2010-2025 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.

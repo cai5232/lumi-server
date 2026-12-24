@@ -1,0 +1,10 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {mkdtemp,readFile,rm} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';import {createChristmasTree} from '../src/christmas-tree.js';
+test('original standalone engine builds a private offline tree and reuses the same operation',async()=>{const dir=await mkdtemp(join(tmpdir(),'tree-'));try{const store=createChristmasTree(dir);const recipe=JSON.parse(await readFile(new URL('../vendor/christmas-tree-workshop/examples/starlight-atelier.json',import.meta.url),'utf8'));
+ assert.deepEqual(await store.list(),[]);assert.match((await store.execute('default',{action:'guide'})).document,/原创/);
+ const args={action:'create',operation_id:'tree-operation-001',recipe};const result=await store.execute('default',args);assert.ok(/^[a-f0-9]{32}$/.test(result.id));assert.equal((await store.list()).length,1);assert.equal((await store.execute('default',args)).deduplicated,true);
+ const html=await readFile(join(dir,result.id,'tree.html'),'utf8');assert.ok(html.length>500000);assert.match(html,/GLTFExporter|glTF|gltf/);assert.doesNotMatch(html,/<script[^>]+src=['"]https?:/i);assert.doesNotMatch(html,/<link[^>]+href=['"]https?:/i);
+ await assert.rejects(store.execute('default',{...args,recipe:{...recipe,scene:'snowy-dawn'}}),{statusCode:409});
+ await assert.rejects(store.execute('other',args),{statusCode:403});await assert.rejects(store.execute('default',{...args,operation_id:'unsafe-operation',recipe:{tree:{body:{kind:'glb',src:'/etc/passwd'}}}}),/inline/);
+ const reopened=createChristmasTree(dir);assert.equal((await reopened.list())[0].id,result.id);
+ let status,body;const res={writeHead:s=>status=s,end:b=>body=b};await reopened.page({method:'GET'},res,new URL('https://local/'),{relative:'../recipe.json'});assert.equal(status,404);await reopened.page({method:'GET'},res,new URL('https://local/'),{relative:result.id+'/tree.html'});assert.equal(status,200);assert.equal(body.toString(),html);
+ }finally{await rm(dir,{recursive:true,force:true});}});

@@ -1,0 +1,171 @@
+{
+  "schemaVersion": "1.0",
+  "meta": {
+    "title": "初雪窗边的礼物树",
+    "subtitle": "GLB 导入与原创程序化建模混合示例",
+    "recipient": "Hana",
+    "sender": "Sora",
+    "dateLabel": "DEC 2026",
+    "locationLabel": "WINTER STUDIO",
+    "language": "zh-Hans",
+    "allowCustomize": true
+  },
+  "scene": "snowy-dawn",
+  "tree": {
+    "morphology": "alpine",
+    "height": 6.4,
+    "tiers": 9,
+    "fullness": 0.98,
+    "snowDusting": 0.48,
+    "topper": "snowflake",
+    "seed": 20261226
+  },
+  "gifts": [
+    {
+      "id": "winter-crystal-prism",
+      "title": "冬日棱晶（GLB 导入）",
+      "note": "这件礼物演示了如何直接导入本地的 .glb 三维模型，并在构建时自动内嵌为完全离线的单文件 HTML。\n\n你可以在左侧 360° 自由旋转欣赏，也可以一键重新导出为 .glb 文件。",
+      "wrapping": {
+        "boxColor": "#5c7c96",
+        "ribbonColor": "#f5e4c8",
+        "pattern": "foil"
+      },
+      "model": {
+        "kind": "glb",
+        "src": "assets/crystal-prism.glb",
+        "idleAnimation": "spin"
+      }
+    },
+    {
+      "id": "hot-cocoa-mug",
+      "title": "棉花糖热可可",
+      "note": "外面下雪的时候，最幸福的小事就是捧着一杯刚冲好的热可可，看棉花糖在杯口慢慢融化。\n\n希望这个冬天总是暖呼呼的！",
+      "wrapping": {
+        "boxColor": "#c9939e",
+        "ribbonColor": "#f8efe2",
+        "pattern": "polka"
+      },
+      "model": {
+        "kind": "procedural",
+        "idleAnimation": "bob",
+        "parts": [
+          {
+            "type": "lathe",
+            "name": "ceramic-mug",
+            "points": [
+              [0.0, 0.0],
+              [0.2, 0.0],
+              [0.22, 0.04],
+              [0.23, 0.42],
+              [0.21, 0.44],
+              [0.19, 0.42],
+              [0.18, 0.34]
+            ],
+            "segments": 28,
+            "material": { "color": "#f2e7d8", "roughness": 0.28, "clearcoat": 0.7 }
+          },
+          {
+            "type": "cylinder",
+            "name": "cocoa-surface",
+            "radiusTop": 0.19,
+            "radiusBottom": 0.19,
+            "height": 0.03,
+            "position": [0, 0.37, 0],
+            "material": { "color": "#4f2c1d", "roughness": 0.25 }
+          },
+          {
+            "type": "tube",
+            "name": "mug-handle",
+            "points": [
+              [0.21, 0.35, 0],
+              [0.34, 0.34, 0],
+              [0.35, 0.18, 0],
+              [0.21, 0.13, 0]
+            ],
+            "radius": 0.028,
+            "material": { "color": "#c96f7d", "roughness": 0.32, "clearcoat": 0.6 }
+          },
+          {
+            "type": "capsule",
+            "name": "marshmallow-1",
+            "radius": 0.04,
+            "length": 0.04,
+            "position": [-0.05, 0.4, 0.04],
+            "rotation": [0.4, 0.2, 0.8],
+            "material": { "color": "#fffaf0", "roughness": 0.85 }
+          },
+          {
+            "type": "capsule",
+            "name": "marshmallow-2",
+            "radius": 0.038,
+            "length": 0.035,
+            "position": [0.06, 0.405, -0.03],
+            "rotation": [-0.5, 0.4, -0.3],
+            "material": { "color": "#ffe9ef", "roughness": 0.85 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "music-box",
+      "title": "雪花八音盒",
+      "note": "拧动侧面的黄铜发条，轻轻响起一段属于冬日清晨的旋律。\n\n圣诞快乐，Hana！",
+      "wrapping": {
+        "boxColor": "#3d5870",
+        "ribbonColor": "#e8cfa6",
+        "pattern": "striped"
+      },
+      "model": {
+        "kind": "procedural",
+        "idleAnimation": "spin",
+        "parts": [
+          {
+            "type": "box",
+            "name": "box-base",
+            "width": 0.44,
+            "height": 0.24,
+            "depth": 0.44,
+            "position": [0, 0.12, 0],
+            "material": { "color": "#5c3e32", "roughness": 0.52, "metalness": 0.1 }
+          },
+          {
+            "type": "box",
+            "name": "gold-trim",
+            "width": 0.46,
+            "height": 0.03,
+            "depth": 0.46,
+            "position": [0, 0.23, 0],
+            "material": { "color": "#e6c373", "roughness": 0.3, "metalness": 0.78 }
+          },
+          {
+            "type": "polyhedron",
+            "name": "crystal-dancer",
+            "shape": "icosahedron",
+            "radius": 0.12,
+            "position": [0, 0.41, 0],
+            "material": { "color": "#cdeaff", "roughness": 0.15, "metalness": 0.25, "flatShading": true }
+          },
+          {
+            "type": "cylinder",
+            "name": "wind-shaft",
+            "radiusTop": 0.018,
+            "radiusBottom": 0.018,
+            "height": 0.12,
+            "position": [0.27, 0.12, 0],
+            "rotation": [0, 0, 1.5708],
+            "material": { "color": "#e6c373", "roughness": 0.25, "metalness": 0.85 }
+          },
+          {
+            "type": "torus",
+            "name": "wind-key",
+            "radius": 0.055,
+            "tube": 0.013,
+            "position": [0.35, 0.12, 0],
+            "rotation": [0, 1.5708, 0],
+            "material": { "color": "#e6c373", "roughness": 0.25, "metalness": 0.85 }
+          }
+        ]
+      }
+    }
+  ]
+}

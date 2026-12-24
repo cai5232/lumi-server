@@ -1,0 +1,432 @@
+{
+  "schemaVersion": "1.0",
+  "meta": {
+    "title": "星光工坊的圣诞树",
+    "subtitle": "给 Nora 的五件冬日手造小物",
+    "recipient": "Nora",
+    "sender": "Milo",
+    "dateLabel": "DEC 2026",
+    "locationLabel": "ATELIER",
+    "language": "zh-Hans",
+    "allowCustomize": true
+  },
+  "scene": "starlight-observatory",
+  "tree": {
+    "morphology": "classic",
+    "height": 6.1,
+    "tiers": 8,
+    "fullness": 1.02,
+    "snowDusting": 0.28,
+    "topper": "crescent",
+    "topperColor": "#f5d278",
+    "seed": 20261224
+  },
+  "lighting": {
+    "fairyLights": true,
+    "twinkleSpeed": 1.1,
+    "garland": true
+  },
+  "decorations": {
+    "ornamentCount": 54,
+    "ornamentFinish": "glossy",
+    "snowfall": true,
+    "snowDensity": 135
+  },
+  "gifts": [
+    {
+      "id": "origami-crane",
+      "title": "折纸千纸鹤",
+      "note": "你还记得那晚画稿画到一半停电，我们借着台灯余光在草稿纸角落折出了一只歪歪扭扭的纸鹤吗？\n\n这只千纸鹤用顶点一片片折了出来，翅膀上沾了一点星尘金。希望今年每个卡壳的夜晚，都有一张能起飞的纸陪着你。",
+      "wrapping": {
+        "boxColor": "#2c3566",
+        "ribbonColor": "#f0cf7b",
+        "pattern": "foil"
+      },
+      "model": {
+        "kind": "procedural",
+        "idleAnimation": "bob",
+        "parts": [
+          {
+            "type": "mesh",
+            "name": "origami-crane-mesh",
+            "vertices": [
+              0.0, 0.24, 0.0,
+              0.0, 0.0, 0.22,
+              0.22, 0.06, 0.0,
+              0.0, 0.0, -0.22,
+              -0.22, 0.06, 0.0,
+              0.0, -0.14, 0.0,
+              0.68, 0.34, -0.04,
+              -0.68, 0.34, -0.04,
+              0.0, 0.44, 0.42,
+              0.0, 0.36, 0.56,
+              0.0, 0.46, -0.46
+            ],
+            "indices": [
+              0, 1, 2,
+              0, 2, 3,
+              0, 3, 4,
+              0, 4, 1,
+              5, 2, 1,
+              5, 3, 2,
+              5, 4, 3,
+              5, 1, 4,
+              0, 6, 2,
+              2, 6, 3,
+              0, 4, 7,
+              4, 3, 7,
+              0, 8, 1,
+              1, 8, 2,
+              1, 4, 8,
+              8, 9, 1,
+              0, 3, 10,
+              3, 2, 10,
+              4, 3, 10
+            ],
+            "material": {
+              "color": "#f6ecd2",
+              "roughness": 0.62,
+              "metalness": 0.08,
+              "flatShading": true,
+              "doubleSided": true
+            }
+          },
+          {
+            "type": "polyhedron",
+            "shape": "octahedron",
+            "radius": 0.075,
+            "position": [0, 0.06, 0],
+            "material": {
+              "color": "#f2cc6c",
+              "roughness": 0.28,
+              "metalness": 0.78,
+              "emissive": "#c99738",
+              "emissiveIntensity": 0.22
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "pocket-telescope",
+      "title": "黄铜袖珍望远镜",
+      "note": "你说想在冬至前看一次清晰的木星卫星，结果那晚云厚得像盖了棉被。\n\n把这支可伸缩的黄铜望远镜挂在树上，留给下一个晴朗的深夜。镜头已经擦亮，随时出发。",
+      "wrapping": {
+        "boxColor": "#c9a659",
+        "ribbonColor": "#252c54",
+        "pattern": "striped"
+      },
+      "model": {
+        "kind": "procedural",
+        "idleAnimation": "spin",
+        "rotation": [0.18, 0.3, -0.45],
+        "parts": [
+          {
+            "type": "lathe",
+            "name": "main-barrel",
+            "points": [
+              [0.08, -0.45],
+              [0.085, -0.42],
+              [0.085, -0.15],
+              [0.115, -0.14],
+              [0.115, 0.16],
+              [0.148, 0.18],
+              [0.152, 0.44],
+              [0.165, 0.46],
+              [0.165, 0.49],
+              [0.138, 0.49]
+            ],
+            "segments": 24,
+            "material": {
+              "color": "#d8b05b",
+              "roughness": 0.28,
+              "metalness": 0.82
+            }
+          },
+          {
+            "type": "cylinder",
+            "name": "leather-grip",
+            "radiusTop": 0.122,
+            "radiusBottom": 0.122,
+            "height": 0.26,
+            "position": [0, 0.01, 0],
+            "material": {
+              "color": "#4f2c22",
+              "roughness": 0.84,
+              "metalness": 0.04
+            }
+          },
+          {
+            "type": "torus",
+            "name": "focus-ring",
+            "radius": 0.124,
+            "tube": 0.014,
+            "position": [0, 0.15, 0],
+            "rotation": [1.5708, 0, 0],
+            "material": {
+              "color": "#f0cf7b",
+              "roughness": 0.22,
+              "metalness": 0.88
+            }
+          },
+          {
+            "type": "sphere",
+            "name": "objective-lens",
+            "radius": 0.135,
+            "position": [0, 0.46, 0],
+            "scale": [1, 0.28, 1],
+            "material": {
+              "color": "#9be0ff",
+              "roughness": 0.08,
+              "metalness": 0.1,
+              "transmission": 0.82,
+              "ior": 1.52,
+              "emissive": "#4a8eb8",
+              "emissiveIntensity": 0.18
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "open-storybook",
+      "title": "翻开的那一页",
+      "note": "你说好故事总会在第 73 页拐弯。这本摊开的小书夹了一条酒红色的丝带书签，正好停在新的章节前。\n\n祝你新的一年，有读不完的好书，也有写给自己的精彩篇章。",
+      "wrapping": {
+        "boxColor": "#5b457a",
+        "ribbonColor": "#f2dfb0",
+        "pattern": "polka"
+      },
+      "model": {
+        "kind": "procedural",
+        "idleAnimation": "sway",
+        "rotation": [0.35, 0, 0],
+        "parts": [
+          {
+            "type": "box",
+            "name": "left-cover",
+            "width": 0.44,
+            "height": 0.035,
+            "depth": 0.56,
+            "position": [-0.22, 0.04, 0],
+            "rotation": [0, 0, -0.2],
+            "material": { "color": "#2f4e52", "roughness": 0.72, "metalness": 0.12 }
+          },
+          {
+            "type": "box",
+            "name": "right-cover",
+            "width": 0.44,
+            "height": 0.035,
+            "depth": 0.56,
+            "position": [0.22, 0.04, 0],
+            "rotation": [0, 0, 0.2],
+            "material": { "color": "#2f4e52", "roughness": 0.72, "metalness": 0.12 }
+          },
+          {
+            "type": "cylinder",
+            "name": "spine",
+            "radiusTop": 0.045,
+            "radiusBottom": 0.045,
+            "height": 0.57,
+            "rotation": [1.5708, 0, 0],
+            "material": { "color": "#d9b562", "roughness": 0.35, "metalness": 0.7 }
+          },
+          {
+            "type": "extrude",
+            "name": "curved-pages",
+            "outline": [
+              [-0.4, 0.05],
+              [-0.22, 0.13],
+              [-0.02, 0.08],
+              [0.02, 0.08],
+              [0.22, 0.13],
+              [0.4, 0.05],
+              [0.39, 0.02],
+              [0.21, 0.07],
+              [0.0, 0.015],
+              [-0.21, 0.07],
+              [-0.39, 0.02]
+            ],
+            "depth": 0.5,
+            "bevel": { "enabled": true, "thickness": 0.01, "size": 0.008, "segments": 2 },
+            "material": { "color": "#faf1db", "roughness": 0.85 }
+          },
+          {
+            "type": "tube",
+            "name": "ribbon-bookmark",
+            "points": [
+              [0, 0.09, -0.24],
+              [0.01, 0.11, 0.05],
+              [0.04, 0.08, 0.28],
+              [0.08, -0.02, 0.4]
+            ],
+            "radius": 0.016,
+            "material": { "color": "#b23446", "roughness": 0.45, "metalness": 0.15 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "winter-terrarium",
+      "title": "玻璃罩里的冬日微景",
+      "note": "把一座不会融化的小雪山和两棵迷你松树装进玻璃罩里，再放进一点点暖黄色的微光。\n\n忙碌的时候抬头看一眼，就当是在雪林里深呼吸了十秒钟。",
+      "wrapping": {
+        "boxColor": "#3a6275",
+        "ribbonColor": "#f4d98e",
+        "pattern": "solid"
+      },
+      "model": {
+        "kind": "procedural",
+        "idleAnimation": "spin",
+        "parts": [
+          {
+            "type": "cylinder",
+            "name": "walnut-base",
+            "radiusTop": 0.34,
+            "radiusBottom": 0.37,
+            "height": 0.1,
+            "position": [0, 0.05, 0],
+            "material": { "color": "#5d3d2e", "roughness": 0.62, "metalness": 0.08 }
+          },
+          {
+            "type": "ellipsoid",
+            "name": "snow-hill",
+            "rx": 0.3,
+            "ry": 0.08,
+            "rz": 0.3,
+            "position": [0, 0.11, 0],
+            "material": { "color": "#e9f2f0", "roughness": 0.92 }
+          },
+          {
+            "type": "cone",
+            "name": "mini-pine-tall",
+            "radius": 0.11,
+            "height": 0.32,
+            "radialSegments": 7,
+            "position": [-0.07, 0.28, 0.02],
+            "material": { "color": "#2d6a52", "roughness": 0.85, "flatShading": true }
+          },
+          {
+            "type": "cone",
+            "name": "mini-pine-small",
+            "radius": 0.08,
+            "height": 0.22,
+            "radialSegments": 7,
+            "position": [0.1, 0.23, -0.05],
+            "material": { "color": "#3d7c60", "roughness": 0.85, "flatShading": true }
+          },
+          {
+            "type": "sphere",
+            "name": "firefly-light",
+            "radius": 0.032,
+            "position": [0.04, 0.4, 0.06],
+            "material": {
+              "color": "#fff2b3",
+              "emissive": "#ffcf66",
+              "emissiveIntensity": 1.6,
+              "roughness": 0.2
+            }
+          },
+          {
+            "type": "sphere",
+            "name": "glass-dome",
+            "radius": 0.33,
+            "position": [0, 0.32, 0],
+            "material": {
+              "color": "#dcf2fa",
+              "roughness": 0.08,
+              "metalness": 0.05,
+              "opacity": 0.34,
+              "clearcoat": 1.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "midnight-turntable",
+      "title": "午夜黑胶唱机",
+      "note": "放上一张带轻微噼啪底噪的冬夜爵士唱片，唱针落下去的时候，整间屋子都会慢下来。\n\n圣诞快乐，Nora！愿这台小唱机替你留住今年所有好听的旋律。",
+      "wrapping": {
+        "boxColor": "#dfd6c5",
+        "ribbonColor": "#484f85",
+        "pattern": "plaid"
+      },
+      "model": {
+        "kind": "procedural",
+        "idleAnimation": "spin",
+        "rotation": [0.24, 0, 0],
+        "parts": [
+          {
+            "type": "box",
+            "name": "wooden-plinth",
+            "width": 0.72,
+            "height": 0.12,
+            "depth": 0.58,
+            "position": [0, 0.06, 0],
+            "material": { "color": "#7b4e34", "roughness": 0.58, "metalness": 0.08 }
+          },
+          {
+            "type": "cylinder",
+            "name": "vinyl-disc",
+            "radiusTop": 0.24,
+            "radiusBottom": 0.24,
+            "height": 0.024,
+            "radialSegments": 32,
+            "position": [-0.05, 0.135, 0],
+            "material": { "color": "#191c22", "roughness": 0.24, "metalness": 0.45, "clearcoat": 0.7 }
+          },
+          {
+            "type": "cylinder",
+            "name": "record-label",
+            "radiusTop": 0.082,
+            "radiusBottom": 0.082,
+            "height": 0.027,
+            "radialSegments": 24,
+            "position": [-0.05, 0.136, 0],
+            "material": { "color": "#c94c4c", "roughness": 0.55 }
+          },
+          {
+            "type": "cylinder",
+            "name": "spindle",
+            "radiusTop": 0.012,
+            "radiusBottom": 0.012,
+            "height": 0.06,
+            "position": [-0.05, 0.155, 0],
+            "material": { "color": "#e8c770", "roughness": 0.25, "metalness": 0.85 }
+          },
+          {
+            "type": "cylinder",
+            "name": "arm-pivot",
+            "radiusTop": 0.042,
+            "radiusBottom": 0.048,
+            "height": 0.065,
+            "position": [0.24, 0.15, -0.17],
+            "material": { "color": "#d6b262", "roughness": 0.3, "metalness": 0.82 }
+          },
+          {
+            "type": "tube",
+            "name": "tonearm",
+            "points": [
+              [0.24, 0.18, -0.17],
+              [0.22, 0.18, 0.03],
+              [0.14, 0.165, 0.13]
+            ],
+            "radius": 0.011,
+            "material": { "color": "#e6c675", "roughness": 0.26, "metalness": 0.88 }
+          },
+          {
+            "type": "box",
+            "name": "cartridge",
+            "width": 0.042,
+            "height": 0.028,
+            "depth": 0.06,
+            "position": [0.13, 0.158, 0.145],
+            "rotation": [0, 0.52, 0],
+            "material": { "color": "#28323e", "roughness": 0.4, "metalness": 0.3 }
+          }
+        ]
+      }
+    }
+  ]
+}

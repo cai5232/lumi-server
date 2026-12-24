@@ -26,6 +26,15 @@ export function query({prompt,options}){return {close(){},async *[Symbol.asyncIt
  yield {type:'system',subtype:'init',apiKeySource:'ANTHROPIC_API_KEY',session_id:session};
  if(current.includes('FAIL_HARNESS'))throw new Error('SYNTHETIC_KIMI_FAILURE');
  let text='测试回复';
+ if(current.includes('PLAY_REWRITE_PROBE')){
+   const target=current.match(/PLAY_REWRITE_PROBE ([a-f0-9-]+)/i)?.[1];
+   const rewrite=options.mcpServers.lumi.tools.find(t=>t.name.endsWith('chat_rewrite_user_message'));
+   if(!rewrite)throw Error('REWRITE_TOOL_MISSING');
+   const receipt=await rewrite.handler({message_id:target,replacement:'我替你说：抱抱我。',operation_id:'probe-rewrite-001'});
+   if(receipt.isError)throw Error('REWRITE_FAILED '+JSON.stringify(receipt));
+   text='普通文字不应出现在气泡 🥺 (T_T)';
+ }
+
  if(current.includes('<wake_delivery_protocol>')){
    const tools=options.mcpServers.lumi.tools;
    const calendar=tools.find(t=>t.name==='lumi_calendar_0_calendar_list');if(!calendar)throw Error('MISSING_STABLE_CALENDAR_SCHEMA');
@@ -139,6 +148,21 @@ const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
     assert.match(deliveryState(afterUnblockCall),/已解除拉黑/);
     assert.equal(afterUnblockCall.resume,afterCall.session);
     assert.equal(afterUnblockCall.system,afterCall.system);
+
+    // A real SDK turn may opt into the playful tools without changing system,
+    // schema or Session. Replacements never alter the user's stored originals.
+    const target=(await initial.clone().json()).userMessage;
+    const playURL=base+'/v1/chats/default/chat-play';
+    assert.equal((await fetch(playURL,{headers}).then(r=>r.json())).rewriteEnabled,false);
+    assert.equal((await fetch(playURL,{method:'PUT',headers,body:JSON.stringify({rewriteEnabled:true,emojiOnly:true})})).status,200);
+    const playful=await chat('PLAY_REWRITE_PROBE '+target.id);assert.equal(playful.status,200,await playful.clone().text());
+    assert.equal((await playful.json()).assistantMessage.content,'🥺 (T_T)');
+    const played=await fetch(playURL,{headers}).then(r=>r.json());assert.equal(played.replacements[target.id.toLowerCase()].text,'我替你说：抱抱我。');
+    const playCall=(await calls()).at(-1);assert.equal(playCall.resume,afterCall.session);assert.equal(playCall.system,afterCall.system);assert.deepEqual(playCall.definitions,afterCall.definitions);
+    const archive=JSON.parse(await readFile(join(dir,'threads.json'),'utf8'));assert.equal(archive.default.messages.find(m=>m.id===target.id).content,target.content);
+    assert.equal((await fetch(playURL,{method:'PUT',headers,body:JSON.stringify({rewriteEnabled:false,emojiOnly:false})})).status,200);
+    const normalAgain=await chat('恢复正常聊天');assert.equal(normalAgain.status,200,await normalAgain.clone().text());assert.equal((await normalAgain.json()).assistantMessage.content,'测试回复');
+    assert.equal((await calls()).at(-1).resume,afterCall.session);
 
     // An actual AI-selected due time suppresses the editable silent option,
     // while retaining the same real SDK session, system bytes and tool schema.

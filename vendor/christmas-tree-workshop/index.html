@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>Christmas Tree Workshop</title>
+  <meta name="theme-color" content="#071b28" />
+</head>
+<body>
+  <div id="stage" aria-label="Interactive 3D Christmas Tree"></div>
+  <div id="header">
+    <div>
+      <h1 id="treeTitle">Christmas Tree Workshop</h1>
+      <p class="sub" id="treeSubtitle"></p>
+    </div>
+    <div class="header-right">
+      <div class="date" id="dateBadge"></div>
+      <button type="button" id="customizeToggle" class="pill-btn" hidden></button>
+    </div>
+  </div>
+  <aside id="customizer" aria-label="Workshop Controls" hidden></aside>
+  <div id="notice"></div>
+  <div id="bottom">
+    <div class="hint" id="hint"></div>
+    <div class="tray" id="tray" aria-label="Gift boxes"></div>
+    <div class="progress">
+      <span id="count"></span>
+      <button type="button" id="reset" class="reset" hidden></button>
+    </div>
+  </div>
+  <div id="dialog" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="giftTitle">
+    <div class="showcase">
+      <div class="inspector-pane">
+        <div id="inspectorStage">
+          <div class="inspector-hint" id="inspectorHint"></div>
+        </div>
+        <div class="inspector-bar">
+          <div class="inspector-group">
+            <button type="button" id="spinToggle" class="tool-btn" aria-pressed="true"></button>
+            <button type="button" id="resetView" class="tool-btn"></button>
+          </div>
+          <button type="button" id="exportGlb" class="tool-btn primary"></button>
+        </div>
+      </div>
+      <div class="card">
+        <button type="button" class="close" id="close">×</button>
+        <div class="gift-badge" id="giftBadge"></div>
+        <h2 id="giftTitle"></h2>
+        <p id="giftNote"></p>
+        <div class="signature" id="giftSignature"></div>
+        <div class="card-actions">
+          <div class="inspector-group">
+            <button type="button" id="prevGift" class="nav-btn"></button>
+            <button type="button" id="nextGift" class="nav-btn"></button>
+          </div>
+          <button type="button" class="return" id="returnBtn"></button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
