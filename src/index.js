@@ -1,5 +1,5 @@
 import {createChristmasTree,christmasTreeTools} from './christmas-tree.js';
-import {createChatPlay,createChatPlayRoute,chatPlayTools,emojiOnlyReply} from './chat-play.js';
+import {createChatPlay,createChatPlayRoute,emojiOnlyReply,parseRewriteTags} from './chat-play.js';
 import {createMoonFelt, moonFeltTools, moonFeltToolNames} from './moon-felt.js';
 import { planMemoryRecall, selectMemoryAdditions } from './memory-recall-policy.js';
 import { memoryHighlightsForInput } from './memory-highlights.js';
@@ -2565,12 +2565,8 @@ async function callModel({ messages, harnessContext = null, maxOutputTokens, use
     }
   }
   if(mcpThreadId && !singleAttempt){
-    for(const tool of [...christmasTreeTools,...chatPlayTools]) mcpTools.push({type:"function",function:{name:tool.name,description:tool.description,parameters:tool.inputSchema}});
+    for(const tool of christmasTreeTools) mcpTools.push({type:"function",function:{name:tool.name,description:tool.description,parameters:tool.inputSchema}});
     for(const tool of christmasTreeTools)mcpToolMap.set(tool.name,{tool,christmasTree:true,allowWrite:true,execute:args=>christmasTree.execute(mcpThreadId,args)});
-    for(const tool of chatPlayTools)mcpToolMap.set(tool.name,{tool,chatPlay:true,allowWrite:true,execute:async args=>{
-      const thread=interactionTurnThreads.get(mcpThreadId);if(!thread)throw new Error('rewrite_requires_chat_turn');
-      return chatPlay.rewrite(thread,args);
-    }});
   }
   if (mcpThreadId && !singleAttempt && moonFelt.enabled) {
     for (const tool of moonFeltTools) {
@@ -2713,7 +2709,7 @@ async function callModel({ messages, harnessContext = null, maxOutputTokens, use
     if (tagActionOut) tagActionOut.executors = new Map(tagActionDocs.map(doc => [doc.name, mcpToolMap.get(doc.name).execute]));
   }
   const anthropicLocalTools = nativeAnthropic && mcpRound < 4
-    ? mcpTools.filter(({ function: tool }) => nativeKimiCache || customProvider?.apiFormat === "anthropic" || mcpToolMap.get(tool.name)?.server?.id === ENGAWA_SERVER_ID || mcpToolMap.get(tool.name)?.engawaPhoto || mcpToolMap.get(tool.name)?.chibi || mcpToolMap.get(tool.name)?.hereabouts || mcpToolMap.get(tool.name)?.eventide || mcpToolMap.get(tool.name)?.postcards || mcpToolMap.get(tool.name)?.memeRadar || mcpToolMap.get(tool.name)?.dreamvault || mcpToolMap.get(tool.name)?.winterRoom || mcpToolMap.get(tool.name)?.moonFelt || mcpToolMap.get(tool.name)?.christmasTree || mcpToolMap.get(tool.name)?.chatPlay || mcpToolMap.get(tool.name)?.icloudCalendar || mcpToolMap.get(tool.name)?.tool?.name === "surf_web_and_save" || mcpToolMap.get(tool.name)?.visualMemory || mcpToolMap.get(tool.name)?.appControlTool || mcpToolMap.get(tool.name)?.lubdubTool || mcpToolMap.get(tool.name)?.lightInteractionTool || mcpToolMap.get(tool.name)?.friendCircleTool || mcpToolMap.get(tool.name)?.nativeAlarmTool)
+    ? mcpTools.filter(({ function: tool }) => nativeKimiCache || customProvider?.apiFormat === "anthropic" || mcpToolMap.get(tool.name)?.server?.id === ENGAWA_SERVER_ID || mcpToolMap.get(tool.name)?.engawaPhoto || mcpToolMap.get(tool.name)?.chibi || mcpToolMap.get(tool.name)?.hereabouts || mcpToolMap.get(tool.name)?.eventide || mcpToolMap.get(tool.name)?.postcards || mcpToolMap.get(tool.name)?.memeRadar || mcpToolMap.get(tool.name)?.dreamvault || mcpToolMap.get(tool.name)?.winterRoom || mcpToolMap.get(tool.name)?.moonFelt || mcpToolMap.get(tool.name)?.christmasTree || mcpToolMap.get(tool.name)?.icloudCalendar || mcpToolMap.get(tool.name)?.tool?.name === "surf_web_and_save" || mcpToolMap.get(tool.name)?.visualMemory || mcpToolMap.get(tool.name)?.appControlTool || mcpToolMap.get(tool.name)?.lubdubTool || mcpToolMap.get(tool.name)?.lightInteractionTool || mcpToolMap.get(tool.name)?.friendCircleTool || mcpToolMap.get(tool.name)?.nativeAlarmTool)
       .map(({ function: tool }) => ({ name: tool.name, description: tool.description, input_schema: tool.parameters }))
     : [];
   if (isHarness) {
@@ -4113,6 +4109,10 @@ async function generateReply({ input, incomingUserMessage, worldBookInput = inpu
   if (!proactive && !callMode && !desktopCompanion && thread) thread.liveAttentionEvents = liveAttentionUpdate.events;
   cleanedRaw = liveAttentionUpdate.cleanText;
   cleanedRaw = cleanedRaw.replace(/<recorded_tool_results\b[^>]*>[\s\S]*?(?:<\/recorded_tool_results>|$)/gi, "").trim();
+  const rewriteTags = callMode ? parseRewriteTags(cleanedRaw) : await chatPlay.consumeTags(interactionThread, cleanedRaw, {
+    turnId: harnessTurn?.receipt?.runId || incomingUserMessage?.id || randomUUID()
+  });
+  cleanedRaw = rewriteTags.cleanText;
   // Tag actions: execute fire-and-forget <lumi_action> tags the model wrote in
   // its reply, record the outcome alongside the other tool calls (the model
   // reads it back next turn via recorded_tool_results), and strip the markup.

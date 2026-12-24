@@ -28,11 +28,9 @@ export function query({prompt,options}){return {close(){},async *[Symbol.asyncIt
  let text='测试回复';
  if(current.includes('PLAY_REWRITE_PROBE')){
    const target=current.match(/PLAY_REWRITE_PROBE ([a-f0-9-]+)/i)?.[1];
-   const rewrite=options.mcpServers.lumi.tools.find(t=>t.name.endsWith('chat_rewrite_user_message'));
-   if(!rewrite)throw Error('REWRITE_TOOL_MISSING');
-   const receipt=await rewrite.handler({message_id:target,replacement:'我替你说：抱抱我。',operation_id:'probe-rewrite-001'});
-   if(receipt.isError)throw Error('REWRITE_FAILED '+JSON.stringify(receipt));
-   text='普通文字不应出现在气泡 🥺 (T_T)';
+   if(options.mcpServers.lumi.tools.some(t=>t.name.endsWith('chat_rewrite_user_message')))throw Error('REWRITE_MUST_BE_TAG_ONLY');
+   text='普通文字不应出现在气泡 🥺 (T_T)<lumi_action name="chat_rewrite_user_message">'+JSON.stringify({message_id:target,replacement:'老公，我想你抱抱我。'})+'</lumi_action>';
+
  }
 
  if(current.includes('<wake_delivery_protocol>')){
@@ -149,15 +147,18 @@ const real=globalThis.fetch;globalThis.fetch=async(url,options={})=>{
     assert.equal(afterUnblockCall.resume,afterCall.session);
     assert.equal(afterUnblockCall.system,afterCall.system);
 
-    // A real SDK turn may opt into the playful tools without changing system,
+    // A real SDK turn may opt into the playful tag without changing system,
     // schema or Session. Replacements never alter the user's stored originals.
     const target=(await initial.clone().json()).userMessage;
     const playURL=base+'/v1/chats/default/chat-play';
     assert.equal((await fetch(playURL,{headers}).then(r=>r.json())).rewriteEnabled,false);
     assert.equal((await fetch(playURL,{method:'PUT',headers,body:JSON.stringify({rewriteEnabled:true,emojiOnly:true})})).status,200);
+    const playRequestCount=(await calls()).length;
     const playful=await chat('PLAY_REWRITE_PROBE '+target.id);assert.equal(playful.status,200,await playful.clone().text());
     assert.equal((await playful.json()).assistantMessage.content,'🥺 (T_T)');
-    const played=await fetch(playURL,{headers}).then(r=>r.json());assert.equal(played.replacements[target.id.toLowerCase()].text,'我替你说：抱抱我。');
+    const played=await fetch(playURL,{headers}).then(r=>r.json());assert.equal(played.replacements[target.id.toLowerCase()].text,'老公，我想你抱抱我。');
+    assert.equal((await calls()).length,playRequestCount+1,'tag execution must not trigger another model/tool-result round');
+    assert.ok(!(await calls()).at(-1).registered.some(n=>n.endsWith('chat_rewrite_user_message')));
     const playCall=(await calls()).at(-1);assert.equal(playCall.resume,afterCall.session);assert.equal(playCall.system,afterCall.system);assert.deepEqual(playCall.definitions,afterCall.definitions);
     const archive=JSON.parse(await readFile(join(dir,'threads.json'),'utf8'));assert.equal(archive.default.messages.find(m=>m.id===target.id).content,target.content);
     assert.equal((await fetch(playURL,{method:'PUT',headers,body:JSON.stringify({rewriteEnabled:false,emojiOnly:false})})).status,200);
