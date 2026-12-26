@@ -30,10 +30,12 @@ export function createOmbreMemory({ baseUrl, token, timeoutMs = 8000 } = {}) {
       }),
       signal: AbortSignal.timeout(timeoutMs),
     });
+    if (!response.ok) throw new Error(`memory_http_${response.status}`);
     const data = await response.json().catch(() => null);
     if (!data) throw new Error(`记忆库返回 ${response.status}`);
     if (data.error) throw new Error(String(data.error.data || data.error.message || `记忆库 RPC 错误 ${data.error.code}`).slice(0, 300));
     const result = data.result;
+    if (!result || typeof result !== "object") throw new Error("memory_missing_tool_result");
     if (result?.isError) {
       const message = result.structuredContent?.result || result.content?.map((part) => part.text || "").join("\n") || "memory_tool_error";
       throw new Error(String(message).slice(0, 300));

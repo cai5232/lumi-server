@@ -1,3 +1,4 @@
+import {createCompactionMemory, buildCompactionMemoryReview} from "./compaction-memory.js";
 import {createChristmasTree,christmasTreeTools} from './christmas-tree.js';
 import {createChatPlay,createChatPlayRoute,emojiOnlyReply,parseRewriteTags} from './chat-play.js';
 import {createMoonFelt, moonFeltTools, moonFeltToolNames} from './moon-felt.js';
@@ -306,6 +307,23 @@ const memoryAPI = (process.env.LUMI_MEMORY_API_URL || "http://ombre-brain:8000")
 const ombreMemory = createOmbreMemory({ baseUrl: memoryAPI, token: process.env.LUMI_MEMORY_API_KEY || "" });
 const memoryCacheTTL = Number(process.env.LUMI_MEMORY_CACHE_TTL_MS || 300000);
 const memorySearchCache = new Map();
+const compactionMemory = createCompactionMemory({
+  directory:join(dataDir,"compaction-memory"),
+  readThread:async id => (await readThreads())[id],
+  write:async content => {await ombreMemory.write(content);memorySearchCache.clear();return true;},
+  onStatus:(id,report) => {
+    setCompactionDiagnostics(id,{memoryReview:report});
+    console.info("[compaction-memory] "+JSON.stringify({threadId:id,...report}));
+  }
+});
+function queueCompactionMemory(id,thread) {
+  if(!thread?.compactionMemoryReview)return;
+  void compactionMemory.flush(id,thread.compactionMemoryReview).catch(()=>{
+    setCompactionDiagnostics(id,{memoryReview:{status:"storage_error"}});
+    console.warn("[compaction-memory] receipt storage unavailable; no blind retry");
+  });
+}
+
 const memoryDashboardRoute = createMemoryDashboard({baseURL:memoryAPI,authorized:pushRequestAuthorized,secret:()=>process.env.LUMI_PUSH_API_TOKEN,onMutation:()=>memorySearchCache.clear()});
 const promptCacheEnabled = process.env.LUMI_PROMPT_CACHE_ENABLED !== "false";
 const cacheTTL = process.env.LUMI_PROMPT_CACHE_TTL || "1h";
@@ -1663,7 +1681,7 @@ async function persistChatThread(id, snapshot) {
     // Preserve the newer on-disk summary instead of undoing that compaction.
     if (Date.parse(stored.compactedAt || "") > Date.parse(snapshot.compactedAt || "") ||
         (stored.compactedAt && !snapshot.compactedAt)) {
-      for (const field of ["contextSummary", "compactionCount", "compactedAt", "compactedThroughMessageId", "compactedMessageOffset", "compactedMessageVisibleOnly", "activeContextStartMessageId"]) {
+      for (const field of ["compactionMemoryReview", "contextSummary", "compactionCount", "compactedAt", "compactedThroughMessageId", "compactedMessageOffset", "compactedMessageVisibleOnly", "activeContextStartMessageId"]) {
         all[id][field] = stored[field];
       }
       all[id].lastMeasuredInputTokens = 0;
@@ -3224,6 +3242,7 @@ async function searchMemories(input) {
 async function writeMemory(content, threadId) {
   try {
     await ombreMemory.write(content);
+    void compactionMemory.noteExisting(content).catch(()=>console.warn("[compaction-memory] chat receipt unavailable"));
     memorySearchCache.clear();
     return true;
   } catch (error) { console.warn(`memory write skipped: ${error.message}`); return false; }
@@ -3399,7 +3418,7 @@ async function compactContext(thread, plan, { model, customProvider, cleanWindow
     new URL(customProvider.url).hostname === "api.anthropic.com";
   const modelContextTokens = customProvider?.runtime === "kimi-harness" ? harnessRouteConfig(customProvider, model).contextTokens - 12000 : customProvider?.runtime === "kimi-acp" ? sdkModelConfig(model).contextTokens - 12000 : directAnthropic && sonnet55 ? 1_000_000 : contextLimitTokens;
   // Anthropic Messages requires max_tokens. OpenAI-compatible routes can use their own default.
-  const promptTokens = requestInputTokens({ messages: contextSummaryMessages(summary, "") });
+  const promptTokens = requestInputTokens({ messages: contextSummaryMessages(summary, "", {taskOnly:cleanWindow,reviewMemory:true}) });
   const maxOutputTokens = nativeAnthropic
     ? (cleanWindow ? Math.min(32768,Math.floor(modelContextTokens / 3)) : sonnet55 ? Math.min(128_000, Math.floor(modelContextTokens / 3)) : Number(process.env.LUMI_MAX_OUTPUT_TOKENS || 8192))
     : undefined;
@@ -3407,6 +3426,7 @@ async function compactContext(thread, plan, { model, customProvider, cleanWindow
   if (remainingTokens <= 0) throw new Error("existing summary leaves no room in the model context for history");
   let chunk = "";
   let throughMessageId;
+  const memorySources = [];
   let offset = 0;
   let visibleOnly = false;
   for (const message of plan.olderMessages) {
@@ -3417,7 +3437,8 @@ async function compactContext(thread, plan, { model, customProvider, cleanWindow
     const speaker = message.role === "assistant" ? "我" : message.role === "user" ? "言言" : message.role;
     const timeLabel = userMessageTimeLabel(message);
     const prefix = (chunk ? "\n\n" : "") + "<" + speaker + ">\n" +
-      (timeLabel && !body.startsWith(timeLabel + "\n") ? timeLabel + "\n" : "");
+      (timeLabel && !body.startsWith(timeLabel + "\n") ? timeLabel + "\n" : "") +
+      "[source_message_id:" + String(message.id).replace(/[\r\n\[\]]/g, "") + "]\n";
     const suffix = "\n</" + speaker + ">";
     const available = remainingTokens - estimateTokens(prefix) - estimateTokens(suffix);
     if (available <= 0) break;
@@ -3436,6 +3457,7 @@ async function compactContext(thread, plan, { model, customProvider, cleanWindow
     if (!end) break;
     const segment = body.slice(0, end);
     chunk += prefix + segment + suffix;
+    memorySources.push({...message,segment});
     remainingTokens = available - estimateTokens(segment);
     throughMessageId = message.id;
     if (end < body.length) {
@@ -3447,7 +3469,8 @@ async function compactContext(thread, plan, { model, customProvider, cleanWindow
   if (!throughMessageId) return false;
 
   console.info("[compaction] distilling one request chars=" + chunk.length + " summaryChars=" + summary.length);
-  const result = await distillContextBatch(callModel, { summary, chunk, model, customProvider, maxOutputTokens, disableBusinessTools: cleanWindow, ...(cleanWindow ? {harnessEffort:"low"} : {}) });
+  const result = await distillContextBatch(callModel, { summary, chunk, model, customProvider, maxOutputTokens, reviewMemory:true, disableBusinessTools: cleanWindow, ...(cleanWindow ? {harnessEffort:"low"} : {}) });
+  thread.compactionMemoryReview = buildCompactionMemoryReview(thread,result,memorySources);
   thread.contextSummary = result.summary;
   thread.compactionCount = (thread.compactionCount || 0) + 1;
   thread.compactedAt = new Date().toISOString();
@@ -3478,6 +3501,7 @@ async function commitBackgroundCompaction(id, previousSummary, previousBoundary,
         String(current.compactedThroughMessageId || "") !== previousBoundary ||
         (Number(current.compactedMessageOffset) || 0) !== previousOffset ||
         !current.messages?.some(message => message.id === snapshot.compactedThroughMessageId)) return false;
+    current.compactionMemoryReview = snapshot.compactionMemoryReview;
     current.contextSummary = snapshot.contextSummary;
     current.compactionCount = snapshot.compactionCount;
     current.compactedAt = snapshot.compactedAt;
@@ -3525,6 +3549,7 @@ function scheduleBackgroundCompaction(id, model, customProvider) {
         if (!completed) return;
         const applied = await commitBackgroundCompaction(id, oldSummary, oldBoundary, oldOffset, snapshot);
         if (applied) {
+          queueCompactionMemory(id,snapshot);
           compactionRetryAfter.delete(id);
           await unlink(compactionCooldownPath(id)).catch(() => {});
           setCompactionDiagnostics(id, { status: "succeeded", completedAt: new Date().toISOString(), error: null });
@@ -6664,12 +6689,13 @@ const server = createServer(async (req, res) => {
           const operation = previous.catch(()=>{}).then(async()=>{
             const fresh = await readThreads(), current = fresh[id];
             if (!current || current.contextResetAt !== original.contextResetAt || historyFingerprint(current.messages || []) !== originalHash || (current.contextSummary || "") !== previousSummary || current.compactedAt !== previousWindow) throw new Error("压缩期间历史发生变化，未覆盖原记录；请重新核查。");
-            for (const field of ["contextSummary","compactionCount","compactedAt","compactedThroughMessageId","compactedMessageOffset","compactedMessageVisibleOnly","activeContextStartMessageId","contextExcludedMessageIDs","failureContextResetAt","contextVisualsExcludedBefore"]) current[field] = thread[field];
+            for (const field of ["compactionMemoryReview","contextSummary","compactionCount","compactedAt","compactedThroughMessageId","compactedMessageOffset","compactedMessageVisibleOnly","activeContextStartMessageId","contextExcludedMessageIDs","failureContextResetAt","contextVisualsExcludedBefore"]) current[field] = thread[field];
             clearContextCache(current);
             await saveThreads(fresh);
           });
           const pending = operation.catch(()=>{}); chatPersistenceQueues.set(id,pending);
           try {await operation;}finally{if(chatPersistenceQueues.get(id)===pending)chatPersistenceQueues.delete(id);}
+          queueCompactionMemory(id,thread);
           compactionRetryAfter.delete(id);compactionRetryRoutes.delete(id);
           setCompactionDiagnostics(id,{status:"succeeded",mode:"manual_clean_window",completedAt:new Date().toISOString()});
           return { ...counts, retainedOriginalMessages: tailCount, firstRetainedAt: tail[0]?.createdAt, summaryChars: thread.contextSummary.length, archiveMessages: original.messages.length, rawImagesInNewWindow:0, failedObservationsInNewWindow:0, newSessionOnNextMessage:true, backup:backup.split('/').at(-1) };
@@ -7155,6 +7181,7 @@ const server = createServer(async (req, res) => {
             if (applied) {
               foregroundCompacted = true;
               await persistChatThread(id, threads[id]);
+              queueCompactionMemory(id,threads[id]);
               compactionRetryAfter.delete(id);
               compactionRetryRoutes.delete(id);
               await unlink(compactionCooldownPath(id)).catch(() => {});
@@ -7422,6 +7449,10 @@ setInterval(async () => {
   } catch (error) { console.warn("sleep radio scheduler failed: " + String(error.message || error)); }
 }, 20_000);
 server.listen(port, () => console.log(`Lumi server listening on :${server.address().port}`));
+// Recover only committed reviews. Receipt claims prevent replay after a lost
+// acknowledgement; startup never calls the summarizer or reprocesses old history.
+void readThreads().then(all=>{for(const thread of Object.values(all))queueCompactionMemory(thread.id,thread);})
+  .catch(()=>console.warn("[compaction-memory] recovery unavailable"));
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.once(signal, () => {
     stopPromiseAlarm();

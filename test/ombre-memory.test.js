@@ -19,3 +19,12 @@ test('Ombre adapter sends long original memory verbatim and keeps read/write too
  assert.deepEqual(await api.search('原话'),[{id:'real-id',content:'原话'},{id:'pinned-id',content:'第二段原话'}]);
  await api.update('real-id',original);assert.equal(calls[2].name,'trace');assert.equal(calls[2].arguments.content,original);
 });
+
+test('HTTP failures and missing MCP acknowledgements never claim a successful memory save',async t=>{
+ let status=503,body={message:'temporarily unavailable'};
+ const server=createServer((req,res)=>{res.statusCode=status;res.setHeader('content-type','application/json');res.end(JSON.stringify(body));});
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>new Promise(r=>server.close(r)));
+ const api=createOmbreMemory({baseUrl:'http://127.0.0.1:'+server.address().port,token:'test-only-token'});
+ await assert.rejects(api.write('原话'),/memory_http_503/);
+ status=200;body={};await assert.rejects(api.write('原话'),/memory_missing_tool_result/);
+});

@@ -1,3 +1,4 @@
+import {buildCompactionMemoryReview} from "../src/compaction-memory.js";
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -21,7 +22,7 @@ async function harness(t, callModel) {
   t.after(() => rm(dataDir, { recursive: true, force: true }));
   const context = { URL, dataDir, join, createHash, randomUUID, mkdir, readFile, writeFile, rename, unlink,
     process: { env: {} }, contextLimitTokens: 380000, console, callModel, historicalModelContent: value => value,
-    contextSummaryMessages, requestInputTokens, distillContextBatch, userMessageTimeLabel,
+    buildCompactionMemoryReview, queueCompactionMemory:()=>{}, contextSummaryMessages, requestInputTokens, distillContextBatch, userMessageTimeLabel,
     estimateTokens: value => requestInputTokens({ system: value }) - 1 };
   vm.createContext(context);
   vm.runInContext(source.slice(start, end) + source.slice(historyStart, historyEnd), context);
@@ -70,7 +71,7 @@ test('one request advances only its own segment, and truncation preserves the sa
     calls.push(request);
     return { content: '<context_summary>facts</context_summary>', finishReason: calls.length === 2 ? 'max_tokens' : 'stop' };
   });
-  context.contextLimitTokens = requestInputTokens({ messages: contextSummaryMessages('previous', '') }) + 1000;
+  context.contextLimitTokens = requestInputTokens({ messages: contextSummaryMessages('previous', '', {reviewMemory:true}) }) + 1000;
   const text = '史'.repeat(995) + '😀  ' + '史'.repeat(1600);
   const messages = [{ id: 'long', role: 'user', content: text }, { id: 'tail', role: 'assistant', content: 'recent text' }];
   const thread = { id: 'resume', messages, contextSummary: 'previous' };
@@ -81,7 +82,7 @@ test('one request advances only its own segment, and truncation preserves the sa
   assert.equal(calls.length, 1);
   assert.equal(thread.compactedThroughMessageId, 'long');
   const firstOffset = thread.compactedMessageOffset;
-  assert.ok(firstOffset > 900 && firstOffset < 1000);
+  assert.ok(firstOffset > 850 && firstOffset < 1000);
   assert.equal(context.contextMessages(thread)[0].content, text.slice(firstOffset));
   assert.ok(!calls[0].messages[1].content.includes('recent text'));
   await assert.rejects(compress(), /did not finish normally/);

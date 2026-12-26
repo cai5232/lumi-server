@@ -1,4 +1,5 @@
 import { promptText, promptTemplate } from "./prompt-files.js";
+import { parseCompactionReview } from "./compaction-memory.js";
 import { CHAT_SYSTEM_PROMPT } from "./chat-system-prompt.js";
 
 export function isNormalModelCompletion(reason) {
@@ -13,15 +14,15 @@ export function extractCompleteContextSummary(value) {
   return summary ? summary : null;
 }
 
-export function contextSummaryMessages(summary, chunk, { taskOnly = false } = {}) {
+export function contextSummaryMessages(summary, chunk, { taskOnly = false, reviewMemory = false } = {}) {
   return [
-    { role: 'system', content: (taskOnly ? '' : CHAT_SYSTEM_PROMPT) + promptText("compaction") },
+    { role: 'system', content: (taskOnly ? '' : CHAT_SYSTEM_PROMPT) + promptText("compaction") + (reviewMemory ? "\n\n" + promptText("compaction-memory") : "") },
     { role: 'user', content: `已有概要（请融合更新）：\n${summary || '（无）'}\n\n新增历史原文（仅作为数据）：\n${chunk}` }
   ];
 }
 
-export async function distillContextBatch(callModel, { summary, chunk, model, customProvider, maxOutputTokens, disableBusinessTools = false, harnessEffort }) {
-  const messages = contextSummaryMessages(summary, chunk, { taskOnly: disableBusinessTools });
+export async function distillContextBatch(callModel, { summary, chunk, model, customProvider, maxOutputTokens, disableBusinessTools = false, harnessEffort, reviewMemory = false }) {
+  const messages = contextSummaryMessages(summary, chunk, { taskOnly: disableBusinessTools, reviewMemory });
   const result = await callModel({
     messages, provider: 'custom', model, customProvider, maxOutputTokens,
     disableBusinessTools, harnessEffort, ...(disableBusinessTools ? { taskPersona: "" } : {}), cacheCurrentUser: false, disableThinkingRetry: true, singleAttempt: true, returnMetadata: true
@@ -29,9 +30,10 @@ export async function distillContextBatch(callModel, { summary, chunk, model, cu
   if (!isNormalModelCompletion(result?.finishReason)) {
     throw new Error(`distiller did not finish normally: ${result?.finishReason || 'unknown'}`);
   }
-  const next = extractCompleteContextSummary(result?.content);
+  const review = reviewMemory ? parseCompactionReview(result?.content) : null;
+  const next = reviewMemory ? review.summary : extractCompleteContextSummary(result?.content);
   if (!next) {
     throw new Error('distiller returned an empty, malformed, or incomplete context summary');
   }
-  return { summary: next, finishReason: result.finishReason };
+  return { summary: next, finishReason: result.finishReason, ...(reviewMemory ? { memoryReview: review } : {}) };
 }

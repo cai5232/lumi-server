@@ -1,3 +1,4 @@
+import {buildCompactionMemoryReview} from "../src/compaction-memory.js";
 import { stripLegacyThoughtPrompt } from "../src/companion-thought.js";
 import { userMessageTimeLabel, withUserMessageTimestamp } from "../src/user-message-timing.js";
 import {test} from 'node:test';
@@ -45,7 +46,7 @@ test('token estimates and compaction batches use the same cleaned history', asyn
   const calls = [];
   Object.assign(context, {dataDir, join, createHash, randomUUID, readFile, mkdir, writeFile, rename, unlink, process:{env:{}}, contextLimitTokens:380000, console, messageTokens:undefined, estimateTokens:value => String(value || '').length,
     callModel:async request => {calls.push(request);return {content:'<context_summary>新摘要</context_summary>', finishReason:'stop'};},
-    extractCompleteContextSummary, isNormalModelCompletion, distillContextBatch, contextSummaryMessages, requestInputTokens, contextMessages: thread => thread.messages});
+    buildCompactionMemoryReview, extractCompleteContextSummary, isNormalModelCompletion, distillContextBatch, contextSummaryMessages, requestInputTokens, contextMessages: thread => thread.messages});
   vm.runInContext(source.slice(source.indexOf('function messageTokens('), source.indexOf('\nfunction cacheUsage(')), context);
   vm.runInContext(source.slice(source.indexOf('function compactionMessageBody('), source.indexOf('\nconst backgroundCompactionJobs')), context);
   assert.ok(context.messageTokens(messages) < 200);
