@@ -27,4 +27,5 @@ test('HTTP failures and missing MCP acknowledgements never claim a successful me
  const api=createOmbreMemory({baseUrl:'http://127.0.0.1:'+server.address().port,token:'test-only-token'});
  await assert.rejects(api.write('原话'),/memory_http_503/);
  status=200;body={};await assert.rejects(api.write('原话'),/memory_missing_tool_result/);
+ body={result:{content:[]}};await assert.rejects(api.write('原话'),/memory_empty_acknowledgement/);
 });

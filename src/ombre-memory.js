@@ -64,7 +64,8 @@ export function createOmbreMemory({ baseUrl, token, timeoutMs = 8000 } = {}) {
       return parseBuckets(text);
     },
     async write(content) {
-      await callTool("hold", { content: String(content) });
+      const acknowledgement = await callTool("hold", { content: String(content) });
+      if (!acknowledgement.trim()) throw new Error("memory_empty_acknowledgement");
       return true;
     },
     async get(id) {
