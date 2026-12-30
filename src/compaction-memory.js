@@ -28,19 +28,17 @@ export function selectCompactionMemories(candidates, sources) {
   const selected = [], seen = new Set();
   for (const item of Array.isArray(candidates) ? candidates : []) {
     if (selected.length === 5) break;
-    if (typeof item?.message_id !== 'string' || typeof item.quote !== 'string' || item.quote.trim().length < 8 || item.quote.length > 4000) continue;
-    const source = sources.find(m => m.id === item.message_id);
-    if (!source || !['user','assistant'].includes(source.role) || source.error || source.status === 'failed' || isAutomaticallyExcludedReply(source.content)) continue;
-    if (!originalText(source).includes(item.quote) || !String(source.segment || '').includes(item.quote)) continue;
-    // Already-written memory tags/tool calls are data, never new candidates.
-    const written = sources.some(m => (m.toolCalls || []).some(t => {
-      if (!t.succeeded || !['memory_write','hold'].includes(t.name)) return false;
-      try { const args = typeof t.arguments === 'string' ? JSON.parse(t.arguments) : t.arguments; return String(args?.content || '').includes(item.quote); } catch { return false; }
-    }));
-    const key = quoteKey(item.quote);
-    if (written || seen.has(key)) continue;
+    if (typeof item?.content !== 'string' || item.content.trim().length < 8 || item.content.length > 4000 ||
+        !Array.isArray(item.source_ids) || !item.source_ids.length || item.source_ids.some(id => typeof id !== 'string')) continue;
+    const ids = [...new Set(item.source_ids)];
+    const refs = ids.map(id => sources.find(m => m.id === id));
+    if (refs.some(source => !source || !['user','assistant'].includes(source.role) || source.error ||
+        source.status === 'failed' || isAutomaticallyExcludedReply(source.content) ||
+        !originalText(source).trim() || !String(source.segment || '').includes(originalText(source).trim()))) continue;
+    const key = quoteKey(item.content);
+    if (seen.has(key)) continue;
     seen.add(key);
-    selected.push({messageId:source.id, role:source.role, createdAt:source.createdAt || null, quote:item.quote});
+    selected.push({sourceIds:ids, sourceHashes:refs.map(source=>hash(originalText(source))), content:item.content.trim()});
   }
   return selected;
 }
@@ -84,21 +82,23 @@ export function createCompactionMemory({directory, readThread, write, onStatus =
         for (const candidate of review.candidates) {
           // Re-read before each write: deletion/exclusion during summarization wins.
           const current = await readThread(threadId);
-          const source = current?.messages?.find(m => m.id === candidate.messageId);
-          if (!current || current.contextResetAt !== thread.contextResetAt || current.compactionMemoryReview?.id !== review.id || !source || (current.contextExcludedMessageIDs || []).includes(source.id) ||
-              (current.contextResetAt && Date.parse(source.createdAt) <= Date.parse(current.contextResetAt)) || !originalText(source).includes(candidate.quote)) {report.excluded++;continue;}
-          const key=quoteKey(candidate.quote), receipt=await load(key);
+          const ids = candidate.sourceIds || [];
+          const sources = ids.map(id => current?.messages?.find(m => m.id === id));
+          if (!current || current.contextResetAt !== thread.contextResetAt || current.compactionMemoryReview?.id !== review.id ||
+              !ids.length || sources.some((source,index) => !source || hash(originalText(source)) !== candidate.sourceHashes?.[index] || (current.contextExcludedMessageIDs || []).includes(source.id) ||
+              (current.contextResetAt && Date.parse(source.createdAt) <= Date.parse(current.contextResetAt)) ||
+              !originalText(source).trim() || isAutomaticallyExcludedReply(source.content))) {report.excluded++;continue;}
+          const key=quoteKey(candidate.content), receipt=await load(key);
           if(receipt){ if(receipt.status==='saved')report.duplicate++;else report.uncertain++;continue; }
-          if(!await claim(key,{status:'sending',reviewId:review.id,threadId,messageId:source.id,at:new Date().toISOString()})){report.uncertain++;continue;}
-          const speaker = source.role === 'assistant' ? '我' : '言言';
-          const date = source.createdAt && Number.isFinite(Date.parse(source.createdAt)) ? source.createdAt : '原记录未提供时间';
+          if(!await claim(key,{status:'sending',reviewId:review.id,threadId,sourceIds:ids,at:new Date().toISOString()})){report.uncertain++;continue;}
+          const date = sources.map(source=>source.createdAt).filter(Boolean).join('、') || '原记录未提供时间';
           try {
-            const result = await write(`【压缩时保留的聊天原话】\n说话人：${speaker}\n原消息时间：${date}\n\n${candidate.quote}`,threadId);
+            const result = await write(`【聊天记忆总结】\n相关消息时间：${date}\n\n${candidate.content}`,threadId);
             if (result !== true) throw Error('memory_write_not_confirmed');
-            await save(key,{status:'saved',reviewId:review.id,threadId,messageId:source.id,at:new Date().toISOString()});report.saved++;
+            await save(key,{status:'saved',reviewId:review.id,threadId,sourceIds:ids,at:new Date().toISOString()});report.saved++;
           } catch {
             // Do not log original conversations, credentials or arbitrary server errors.
-            await save(key,{status:'uncertain',reviewId:review.id,threadId,messageId:source.id,at:new Date().toISOString()});report.uncertain++;
+            await save(key,{status:'uncertain',reviewId:review.id,threadId,sourceIds:ids,at:new Date().toISOString()});report.uncertain++;
           }
         }
         await save('review-'+hash(review.id),report);
