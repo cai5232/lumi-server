@@ -23,7 +23,13 @@ export function check(story, N, { user, ai }, ART = {}) {
     versus: (p) => (!(p.play === 'expire' || /\{between\}/.test(p.gap || '')) || pair(p)) || '算两句隔了多久：a、b 两句都要在记录里找得到（写完重跑 analyze）',
     award: (p) => p.play !== 'wall' || (N.repeat?.n > 0 && N.repeat.secs) || 'play 是 wall 的页面要有复读（repeat）',
   };
-  story.screens.forEach((p, i) => { const ok = NEED[p.type]?.(p); if (typeof ok === 'string') no(`第 ${i} 页（${p.type}）：${ok}`); });
+  const validQuote = q => q && typeof q === 'object' && ['user','ai'].includes(q.who) && typeof q.at === 'string' && /^\d{4}-\d\d-\d\d/.test(q.at) && typeof q.text === 'string' && q.text.length > 0;
+  story.screens.forEach((p, i) => {
+    const ok = NEED[p.type]?.(p);
+    if (typeof ok === 'string') no(`第 ${i} 页（${p.type}）：${ok}`);
+    if ((p.quote != null && !validQuote(p.quote)) || (['award','card'].includes(p.type) && !validQuote(p.quote))) no(`第 ${i} 页 quote 需包含 who、at、text`);
+    if (Array.isArray(p.replies) && p.replies.some(q => !validQuote(q))) no(`第 ${i} 页 replies 需包含完整引文`);
+  });
   for (const k of ['user', 'ai']) if (!story[k]?.name) no(`story.${k}.name 没写（两位怎么称呼）`);
   { const PETS = ['cat', 'dog', 'rabbit', 'bear', 'fox', 'hamster', 'sheep', 'koala', 'chick', 'penguin', 'frog', 'panda'], FIG = { ai: ['clawd', 'codex', 'gemini', ...PETS], user: PETS };      // 能选的小像（小动物那一串和 js/stage.js 的 PETS 是同一份名单，加了新的几处都要添）
     for (const k of ['user', 'ai']) if (story[k]?.avatar && !FIG[k].includes(story[k].avatar)) no(`story.${k}.avatar 写的是「${story[k].avatar}」，没有这个小像。能选的：${FIG[k].join('、')}`); }

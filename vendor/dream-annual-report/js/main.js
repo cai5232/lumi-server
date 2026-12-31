@@ -9,6 +9,7 @@ const Q = new URLSearchParams(location.search), STILL = Q.has('still'), VER = do
 const $ = (s, el = document) => el.querySelector(s), esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 const EMB = window.__REPORT;      // 打包成一个文件的时候，数、文案、小插画的摆法都直接写在页面里
 const [N, S, ART] = EMB ? [EMB.numbers, EMB.story, EMB.art] : await Promise.all(['data/numbers', 'data/story', 'art'].map((f) => fetch(`${f}.json?v=${VER}`).then((r) => r.json())));
+for (const page of S.screens || []) if (typeof page.quote === 'string') page.quote = { text: page.quote, who: '', at: '' };
 const AVA = { user: [Q.get('user'), S.user?.avatar].find((x) => PETS.includes(x)) || 'rabbit', ai: [Q.get('ai'), S.ai?.avatar].find((x) => ['clawd', 'codex', 'gemini', ...PETS].includes(x)) || 'clawd' };      // 两位各用哪个小像。陪着的那位：clawd / codex（小云朵）/ gemini（小星芒），或者一只小动物；用的人：一只小动物（名单在 stage.js 的 PETS，不写是小兔）。地址里写 ?ai=codex、?user=cat 临时换一个看看
 if (S.title) document.title = S.title;
 // 页面自己写的那些字（不是文案）都收在这儿：换一种语言，在 story.json 里写 ui: { … } 盖掉对应的几条就行。花括号是现填的
@@ -24,7 +25,7 @@ S.screens = S.screens.map((p) => { const { says, fits, ...a } = ART[p.art] || {}
 // ── 填数：{a.b.c} 去 numbers.json 里取；{a.b|wan} 这样的再换个写法 ──
 const get = (path) => path.split('.').reduce((o, k) => (o == null ? o : o[k]), { ...N, year: S.year });
 const comma = (v) => (typeof v === 'number' && Number.isInteger(v) ? v.toLocaleString('en-US') : String(v));
-const md = (s) => ui('date', { m: +s.slice(5, 7), d: +s.slice(8, 10) });
+const md = (s) => s ? ui('date', { m: +s.slice(5, 7), d: +s.slice(8, 10) }) : '';
 const FMT = {
   wan: (n) => { const w = n / 1e4; return w >= 100 ? Math.round(w).toLocaleString('en-US') : w.toFixed(1); },      // 万
   date: (s) => md(String(s)), hm: (s) => String(s).slice(-5), mdhm: (s) => `${md(String(s))} ${String(s).slice(-5)}`,

@@ -38,6 +38,13 @@ const recovery=`<script>
 
 // Also applied when serving reports generated before the bundled renderer existed.
 export function makeAnnualReportReadable(html){
+ // Older published reports may contain a plain string where a quote object
+ // was expected. Adapt the renderer without changing the saved report data.
+ if(!html.includes("for (const page of S.screens || []) if (typeof page.quote === 'string')")){
+  html=html.replace('const AVA = ',()=>`for (const page of S.screens || []) if (typeof page.quote === 'string') page.quote = { text: page.quote, who: '', at: '' };\nconst AVA = `);
+  html=html.replace("const md = (s) => ui('date',","const md = (s) => s ? ui('date',");
+  html=html.replace("const md = (s) => s ? ui('date', { m: +s.slice(5, 7), d: +s.slice(8, 10) });","const md = (s) => s ? ui('date', { m: +s.slice(5, 7), d: +s.slice(8, 10) }) : '';");
+ }
  if(html.includes('window.LumiThree')||html.includes('/* lumi bundled renderer */'))return html;
  const imports="import * as THREE from 'three';"+String.fromCharCode(10)+"import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';";
  if(!html.includes(imports))return html;
