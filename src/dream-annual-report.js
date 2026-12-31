@@ -11,7 +11,7 @@ import {visibleResponse} from './visible-response.js';
 const root=fileURLToPath(new URL('../vendor/dream-annual-report/',import.meta.url));
 const read=f=>readFile(join(root,f),'utf8');
 const fail=s=>Object.assign(Error(s),{statusCode:400});
-export const annualReportTools=[{name:'dream_annual_report',description:'梦里的年度报告。guide 阅读制作说明和文案格式；analyze 按年份统计本聊天真实记录；probe 查词和原话；publish 提交 story 文案，回查后生成可翻页的3D年度报告；list 查看已生成报告。先确认称呼、年份、颜色和不想写的内容，已知信息无需重复问。原话和数字均须回查。',inputSchema:{type:'object',properties:{action:{type:'string',enum:['guide','analyze','probe','publish','list']},year:{type:'string',pattern:'^[0-9]{4}$'},words:{type:'array',items:{type:'string'},maxItems:30},story:{type:'object',additionalProperties:true}},required:['action'],additionalProperties:false}}];
+export const annualReportTools=[{name:'dream_annual_report',description:'梦里的年度报告。用户称呼言言，默认粉色配色。制作前说明默认排除露骨内容、身体和疾病、家事、他人隐私及特别难受的原话，确认额外排除项。guide 阅读制作说明和文案格式；analyze 按年份统计本聊天真实记录；probe 查词和原话；publish 提交 story 文案，回查后生成可翻页的3D年度报告；list 查看已生成报告。先确认称呼、年份、颜色和不想写的内容，已知信息无需重复问。原话和数字均须回查。',inputSchema:{type:'object',properties:{action:{type:'string',enum:['guide','analyze','probe','publish','list']},year:{type:'string',pattern:'^[0-9]{4}$'},words:{type:'array',items:{type:'string'},maxItems:30},story:{type:'object',additionalProperties:true}},required:['action'],additionalProperties:false}}];
 export function createAnnualReport(directory,readThread){
  const base='/v1/companions/dream-annual-report/';
  async function list(){
@@ -36,7 +36,7 @@ export function createAnnualReport(directory,readThread){
  }
  async function execute(threadId,args){
   if(threadId!=='default')throw fail('仅支持主聊天年度报告');
-  if(args.action==='guide')return {skill:await read('SKILL.md'),format:await read('references/文案格式.md'),tone:await read('references/口气.md'),illustrations:await read('references/小插画.md'),example:JSON.parse(await read('data/story.json'))};
+  if(args.action==='guide')return {skill:await read('SKILL.md'),format:await read('references/文案格式.md'),tone:await read('references/口气.md'),illustrations:await read('references/小插画.md'),example:{year:'2026',title:'我们的年度报告',user:{name:'言言',avatar:'rabbit',hue:330},ai:{name:'老公',avatar:'cat',hue:330},quilt:330,ask:{},topics:[],eras:[],screens:[]},preferences:{userName:'言言',color:'粉色',userHue:330,quilt:330,aiHue:330,defaultExclusions:['露骨内容','身体和疾病','家事','他人隐私','特别难受时的原话'],instruction:'称呼使用言言，默认粉色配色。制作前说明默认排除内容，询问是否还有额外排除项。'}};
   if(args.action==='list')return {reports:await list(),entry:base};
   const rec=await records(args.year||args.story?.year);
   if(args.action==='probe'){
