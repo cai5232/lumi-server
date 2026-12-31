@@ -44,5 +44,6 @@ export function makeAnnualReportReadable(html){
  html=html.replace(/<script type="importmap">[\s\S]*?<\/script>/i,'');
  html=html.replace(/<link\b[^>]*href=["']https:\/\/cdn\.jsdelivr\.net\/npm\/@chinese-fonts\/[^>]*>/gi,'');
  html=html.replace(imports,"const THREE = LumiThree.THREE; const GLTFLoader = LumiThree.GLTFLoader;");
- return html.replace('<script type="module">',`<script>/* lumi bundled renderer */\n${three}\n</script>\n${recovery}\n<script type="module">`);
+ // A replacement callback preserves literal dollar sequences in the bundle.
+ return html.replace('<script type="module">',()=>`<script>/* lumi bundled renderer */\n${three}\n</script>\n${recovery}\n<script type="module">`);
 }
