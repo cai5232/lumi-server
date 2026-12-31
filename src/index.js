@@ -1,3 +1,4 @@
+import {createAnnualReport,annualReportTools} from './dream-annual-report.js';
 import {createCompactionMemory, buildCompactionMemoryReview} from "./compaction-memory.js";
 import {createChristmasTree,christmasTreeTools} from './christmas-tree.js';
 import {createChatPlay,createChatPlayRoute,emojiOnlyReply,parseRewriteTags} from './chat-play.js';
@@ -259,6 +260,7 @@ const healthThreadReader = createRevisionProjection(threadPath, readThreads, thr
 const lightInteractions = createLightInteractions(dataDir);
 const interactionTurnThreads = new Map();
 const christmasTree=createChristmasTree(join(dataDir,'christmas-tree'));
+const annualReport=createAnnualReport(join(dataDir,'dream-annual-report'),async id=>(await readThreads())[id]);
 const chatPlay=createChatPlay(dataDir);
 const chatPlayRoute=createChatPlayRoute(chatPlay,{authorized:pushRequestAuthorized,readBody:limitedJSONBody,send});
 const lightInteractionRoute = createLightInteractionRoute({store:lightInteractions,readThread:id=>chatHistoryReader.thread(id),authorized:pushRequestAuthorized,readBody:req=>limitedJSONBody(req,32768),send});
@@ -2583,6 +2585,8 @@ async function callModel({ messages, harnessContext = null, maxOutputTokens, use
     }
   }
   if(mcpThreadId && !singleAttempt){
+    for(const tool of annualReportTools) mcpTools.push({type:"function",function:{name:tool.name,description:tool.description,parameters:tool.inputSchema}});
+    for(const tool of annualReportTools)mcpToolMap.set(tool.name,{tool,annualReport:true,allowWrite:true,execute:args=>annualReport.execute(mcpThreadId,args)});
     for(const tool of christmasTreeTools) mcpTools.push({type:"function",function:{name:tool.name,description:tool.description,parameters:tool.inputSchema}});
     for(const tool of christmasTreeTools)mcpToolMap.set(tool.name,{tool,christmasTree:true,allowWrite:true,execute:args=>christmasTree.execute(mcpThreadId,args)});
   }
@@ -2727,7 +2731,7 @@ async function callModel({ messages, harnessContext = null, maxOutputTokens, use
     if (tagActionOut) tagActionOut.executors = new Map(tagActionDocs.map(doc => [doc.name, mcpToolMap.get(doc.name).execute]));
   }
   const anthropicLocalTools = nativeAnthropic && mcpRound < 4
-    ? mcpTools.filter(({ function: tool }) => nativeKimiCache || customProvider?.apiFormat === "anthropic" || mcpToolMap.get(tool.name)?.server?.id === ENGAWA_SERVER_ID || mcpToolMap.get(tool.name)?.engawaPhoto || mcpToolMap.get(tool.name)?.chibi || mcpToolMap.get(tool.name)?.hereabouts || mcpToolMap.get(tool.name)?.eventide || mcpToolMap.get(tool.name)?.postcards || mcpToolMap.get(tool.name)?.memeRadar || mcpToolMap.get(tool.name)?.dreamvault || mcpToolMap.get(tool.name)?.winterRoom || mcpToolMap.get(tool.name)?.moonFelt || mcpToolMap.get(tool.name)?.christmasTree || mcpToolMap.get(tool.name)?.icloudCalendar || mcpToolMap.get(tool.name)?.tool?.name === "surf_web_and_save" || mcpToolMap.get(tool.name)?.visualMemory || mcpToolMap.get(tool.name)?.appControlTool || mcpToolMap.get(tool.name)?.lubdubTool || mcpToolMap.get(tool.name)?.lightInteractionTool || mcpToolMap.get(tool.name)?.friendCircleTool || mcpToolMap.get(tool.name)?.nativeAlarmTool)
+    ? mcpTools.filter(({ function: tool }) => nativeKimiCache || customProvider?.apiFormat === "anthropic" || mcpToolMap.get(tool.name)?.server?.id === ENGAWA_SERVER_ID || mcpToolMap.get(tool.name)?.engawaPhoto || mcpToolMap.get(tool.name)?.chibi || mcpToolMap.get(tool.name)?.hereabouts || mcpToolMap.get(tool.name)?.eventide || mcpToolMap.get(tool.name)?.postcards || mcpToolMap.get(tool.name)?.memeRadar || mcpToolMap.get(tool.name)?.dreamvault || mcpToolMap.get(tool.name)?.winterRoom || mcpToolMap.get(tool.name)?.moonFelt || mcpToolMap.get(tool.name)?.christmasTree || mcpToolMap.get(tool.name)?.annualReport || mcpToolMap.get(tool.name)?.icloudCalendar || mcpToolMap.get(tool.name)?.tool?.name === "surf_web_and_save" || mcpToolMap.get(tool.name)?.visualMemory || mcpToolMap.get(tool.name)?.appControlTool || mcpToolMap.get(tool.name)?.lubdubTool || mcpToolMap.get(tool.name)?.lightInteractionTool || mcpToolMap.get(tool.name)?.friendCircleTool || mcpToolMap.get(tool.name)?.nativeAlarmTool)
       .map(({ function: tool }) => ({ name: tool.name, description: tool.description, input_schema: tool.parameters }))
     : [];
   if (isHarness) {
@@ -5025,7 +5029,7 @@ async function executeLubdubTool(name, args, { signal } = {}) {
   return { ...metadata, content: result.content, replies: (result.replies || []).slice(-4) };
 }
 
-const companionPages = createCompanionPages({ authorized: pushRequestAuthorized, localHandlers: {"christmas-tree":christmasTree.page,"winter-room": createWinterRoomPage(winterRoom),"moon-felt":moonFelt.page} });
+const companionPages = createCompanionPages({ authorized: pushRequestAuthorized, localHandlers: {"dream-annual-report":annualReport.page,"christmas-tree":christmasTree.page,"winter-room": createWinterRoomPage(winterRoom),"moon-felt":moonFelt.page} });
 
 async function proxyLubdub(req, res, url) {
   res.setHeader("cache-control", "no-store");
