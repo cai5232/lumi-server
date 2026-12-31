@@ -1,3 +1,4 @@
+import {makeAnnualReportReadable} from './annual-report-rendering.js';
 import {readFile,writeFile,mkdir,readdir,rename} from 'node:fs/promises';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
@@ -67,7 +68,7 @@ export function createAnnualReport(directory,readThread){
   }
   if(relative==='list'){res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});return res.end(JSON.stringify({reports:await list()}));}
   const match=relative.match(/^([a-f0-9-]{36})\.html$/);
-  if(match){try{const html=await readFile(join(directory,match[1],'report.html'));res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});return res.end(html);}catch(e){if(e.code!=='ENOENT')throw e;}}
+  if(match){try{const html=await readFile(join(directory,match[1],'report.html'));res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});return res.end(makeAnnualReportReadable(html));}catch(e){if(e.code!=='ENOENT')throw e;}}
   res.writeHead(404);res.end();
  }
  return {execute,page};
